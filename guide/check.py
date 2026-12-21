@@ -5,6 +5,11 @@ from playwright.sync_api import sync_playwright
 source=Path('README.md').read_text()
 base='https://github.com/wanghaonanICIG/AUDIO/blob/main/'
 md=source.replace('[速读版 PDF](guide/quick.pdf) · ','')
+# The print edition has its own page index in place of the GitHub jump table.
+anchors=re.findall(r'<a name="([^"]+)"></a>',md)
+assert len(set(anchors))==10 and anchors==re.findall(r'\]\(#([^)]+)\)',md)
+md=re.sub(r'\| 学习顺序 .*?(?=<a name="wave">)', '', md, flags=re.S)
+md=re.sub(r'<a name="[^"]+"></a>', '', md)
 for path in re.findall(r'\]\(([^)]+)\)',md):
     if path.startswith('https://'):continue
     assert Path(path).is_file()
@@ -14,11 +19,11 @@ for path in re.findall(r'\]\(([^)]+)\)',md):
     md=md.replace(']('+path+')',']('+ref+')')
 content=subprocess.check_output(['pandoc','-f','gfm','-t','html','--wrap=none'],input=md,text=True)
 style="""<style>
-body{font:11pt/1.55 "Noto Sans CJK SC",sans-serif;color:#142f43;margin:0}p{margin:5px 0}
+body{font:10.5pt/1.45 "Noto Sans CJK SC",sans-serif;color:#142f43;margin:0}p{margin:5px 0}
 h1{font-size:21pt}h2{font-size:16pt;margin:14px 0 5px}h3{font-size:13pt;margin:12px 0 0}
 h2:nth-of-type(odd){break-before:page;margin-top:0}
 h2:nth-of-type(even){padding-top:11px;border-top:1px solid #bfd2da}
-img{width:88%;display:block;margin:8px auto}
+img{width:79%;display:block;margin:8px auto}
 a,strong,h2{color:#006a62}summary{display:none}details{color:#385965;padding:4px 10px;background:#f0f5f6}
 ul{padding-left:20px;margin:4px 0}table{width:100%;font-size:10pt}th,td{background:#eff4f5;padding:1px 5px;text-align:left}
 hr{border:0;border-top:1px solid #bfd2da}h1~p:first-of-type{font-size:14pt}
