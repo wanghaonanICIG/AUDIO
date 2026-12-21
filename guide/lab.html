@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>听一听，改一帧 · 语音小实验</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f5;color:#142f43;font:17px/1.65 system-ui,sans-serif;margin:0 auto;padding:32px 16px;max-width:840px}
+article{border:1px solid #d9e4e5;background:white;border-radius:18px;padding:clamp(16px,4vw,36px);margin:24px 0}
+small,b,output{font-weight:700;color:#006a62}h1,h2{line-height:1.3;margin:10px 0}h1{font-size:clamp(30px,5vw,46px)}h2{font-size:24px}
+button,select{font:inherit;color:inherit;background:#e4eef4;border:none;border-radius:9px;cursor:pointer;padding:9px 13px;margin:4px 0}button:hover{filter:brightness(.93)}
+#play{background:#006a62;color:white}canvas{width:100%;display:block;border-radius:12px;background:#142f43}
+label{display:block;padding-top:10px}input{width:100%;accent-color:#006a62;cursor:pointer}#frames{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+select{width:100%;padding:10px 0;text-align:center}select.blank{color:#b94324;background:#ffe1cf}
+#result{font-size:25px}#note{padding:12px;background:#eef8f5}footer{font-size:14px;color:#456275}
+</style>
+<small>声音实验室　/　AUDIO</small><h1>听一听，改一帧</h1>
+<article><small>01　/　波形</small><h2>更响，还是更高？</h2>
+<p>先调低设备音量。播放原音，再试两个预设，留意波峰的高度和个数。</p>
+<canvas width="1280" height="330" aria-label="20 毫秒正弦信号波形"></canvas>
+<label>频率　<output id="hz"></output><input id="freq" type="range" min="100" max="800" step="10" value="200"></label>
+<label>振幅　<output id="amp"></output><input id="gain" type="range" min="1" max="20" value="8"></label>
+<button id="play">▶ 播放 1 秒</button>
+<button data-pair="200,8">原音</button> <button data-pair="200,16">振幅翻倍</button> <button data-pair="400,8">频率翻倍</button>
+<p id="note" aria-live="polite"></p></article>
+<article><small>02　/　CTC 解码</small><h2>“看看书”怎样变成“看书”？</h2>
+<p>每列是一个时间步。把第 3 列的“空”换成“看”，观察两步结果。</p>
+<div id="frames"></div>
+<p>① 合并相邻重复　<b id="merge"></b></p>
+<p>② 移除空白　<output id="result" aria-live="polite"></output></p>
+<button id="reset">重置为“看看书”</button>
+<p>两个相同的字之间要有空白隔开，才能在合并时保留两个字。“空”是模型的特殊标签，未必对应真正的停顿。</p></article>
+<footer>本页只在本地生成正弦波和演示解码规则，无需联网、麦克风或模型。</footer>
+<script>
+const $=id=>document.getElementById(id),ctx=document.querySelector('canvas').getContext('2d')
+function draw(){
+ const f=+$('freq').value,a=+$('gain').value/100
+ $('hz').textContent=f+' Hz'
+ $('amp').textContent=a.toFixed(2)
+ ctx.clearRect(0,0,1280,330)
+ ctx.strokeStyle='#486378';ctx.lineWidth=2;ctx.beginPath()
+ for(let i=0;i<=4;i++){let x=40+300*i;ctx.moveTo(x,20);ctx.lineTo(x,280);ctx.fillStyle='#eefaff';ctx.textAlign='center';ctx.font='24px sans-serif';ctx.fillText(i*5+' ms',x,315)}
+ ctx.moveTo(40,150);ctx.lineTo(1240,150);ctx.stroke()
+ ctx.strokeStyle='#78ebcd';ctx.lineWidth=5;ctx.beginPath()
+ for(let i=0;i<=1200;i++)ctx.lineTo(40+i,150-640*a*Math.sin(2*Math.PI*f*.02*i/1200))
+ ctx.stroke()
+ $('note').textContent='20 毫秒内有 '+Number((f*.02).toFixed(1))+' 个周期。相对原音的振幅电平变化为 '+(20*Math.log10(a/.08)).toFixed(1)+' dB。'
+}
+let audio,source
+$('play').onclick=async()=>{
+ audio??=new AudioContext()
+ await audio.resume()
+ const s=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
+ if(source)source.stop()
+ s.frequency.value=+$('freq').value
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime($('gain').value/100,t+.02)
+ g.gain.setValueAtTime($('gain').value/100,t+.97);g.gain.linearRampToValueAtTime(0,t+1)
+ s.connect(g).connect(audio.destination);s.start(t);s.stop(t+1);source=s
+ s.onended=()=>{if(source===s)source=null}
+}
+document.querySelectorAll('[data-pair]').forEach(b=>b.onclick=()=>{
+ [$('freq').value,$('gain').value]=b.dataset.pair.split(',');draw()
+})
+$('freq').oninput=$('gain').oninput=draw;draw()
+function decode(){
+ const frames=Array.from(document.querySelectorAll('select'),s=>{
+ s.className=s.value==='空'?'blank':'';return s.value})
+ const seq=frames.filter((v,i)=>v!==frames[i-1])
+ $('merge').textContent=seq.join(' · ')
+ $('result').textContent=seq.filter(v=>v!=='空').join('')||'（空串）'
+}
+$('reset').onclick=()=>{
+ $('frames').replaceChildren()
+ Array.from('看看空看书书空').forEach((v,i)=>{
+ const s=document.createElement('select');s.setAttribute('aria-label','第 '+(i+1)+' 帧')
+ for(let w of '看书空')s.add(new Option(w,w))
+ s.value=v;s.onchange=decode;$('frames').append(s)
+ });decode()
+}
+$('reset').click()
+</script></html>
