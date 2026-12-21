@@ -2,7 +2,7 @@
 from pathlib import Path
 import base64, re, subprocess, fitz
 from playwright.sync_api import sync_playwright
-source=Path('README.md').read_text()
+source=Path('OVERVIEW.md').read_text()
 base='https://github.com/wanghaonanICIG/AUDIO/blob/main/'
 md=source.replace('[速读版 PDF](guide/quick.pdf) · ','')
 # The print edition has its own page index in place of the GitHub jump table.
