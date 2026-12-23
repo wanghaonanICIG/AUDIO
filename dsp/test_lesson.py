@@ -8,7 +8,7 @@ import numpy as np
 from scipy import signal
 from scipy.io import wavfile
 
-from check_run import verify
+from check_run import minute_counts, read, verify
 from demo import FS, denoise, power_features, vowel
 from masks import check_examples
 
@@ -89,9 +89,33 @@ class Lesson(unittest.TestCase):
         self.assertEqual(verify(fast,[row],60),row)
         for changes in (dict(seconds=0),dict(elapsed_s=59.9),dict(frames=5997),
                         dict(max_buffer=400),dict(packets=4463),dict(max_abs_error=.01),
-                        dict(tail=319),dict(realtime=False),dict(max_lag_ms=np.nan)):
+                        dict(max_buffer=319),dict(tail=319),dict(realtime=False),
+                        dict(max_lag_ms=np.nan),dict(max_lag_ms=9),dict(lag_over_10ms=0)):
             with self.assertRaises(ValueError):
                 verify(fast,[dict(row,**changes)],60)
+
+    def test_minute_statistics(self):
+        live=[dict(packets=100,lag_over_10ms=2),dict(packets=210,lag_over_10ms=3)]
+        self.assertEqual(minute_counts(live,1),(100,2))
+        self.assertEqual(minute_counts(live,2),(110,1))
+        for missing in (0,3):
+            with self.assertRaises(ValueError):
+                minute_counts(live,missing)
+
+    def test_published_stream_reports(self):
+        live=read(HERE/"runs/realtime.jsonl")
+        row=verify(read(HERE/"runs/fast.jsonl"),live)
+        self.assertEqual(minute_counts(live,54),(4482,12))
+        self.assertEqual(minute_counts(live,68),(4470,79))
+        self.assertEqual(row["packets"],536460)
+        self.assertEqual(row["frames"],719998)
+        self.assertEqual(row["max_abs_error"],0.)
+        self.assertEqual(row["lag_over_10ms"],1486)
+        self.assertEqual(row["max_lag_ms"],152.317)
+        lesson=(ROOT/"README.md").read_text(encoding="utf-8").split('name="s16"')[1].split('name="s17"')[0]
+        for key in ("samples","frames","packets","lag_over_10ms","max_lag_ms"):
+            self.assertIn(f"{row[key]:,}",lesson)
+        self.assertIn(f"{row['lag_over_10ms']/row['packets']:.3%}",lesson)
 
 
 if __name__ == "__main__":

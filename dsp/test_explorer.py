@@ -12,7 +12,7 @@ import numpy as np
 from playwright.sync_api import sync_playwright
 
 HTML = Path(__file__).with_name("explorer.html").read_text(encoding="utf-8")
-LABS = ("convolution", "poles", "alias", "spectrum")
+LABS = ("convolution", "poles", "alias", "spectrum", "framing")
 
 
 class Explorer(unittest.TestCase):
@@ -64,6 +64,14 @@ class Explorer(unittest.TestCase):
                         self.p.evaluate("document.documentElement.scrollWidth"), width
                     )
                     self.assertEqual(self.p.locator("details:visible").count(), 1)
+                    if lab == "framing":
+                        for _ in range(3):
+                            self.p.click("#pushPacket")
+                        self.assertTrue(graph.evaluate("""g => [...g.querySelectorAll("text")].every(t=>{
+                            const b=t.getBBox()
+                            return b.x>=-1 && b.x+b.width<=g.clientWidth+1
+                        })"""))
+                        self.assertEqual(self.p.locator("#frameTimes p").count(), 2)
                     self.p.click("details:visible summary")
                     self.assertLessEqual(
                         self.p.evaluate("document.documentElement.scrollWidth"), width
@@ -200,7 +208,94 @@ class Explorer(unittest.TestCase):
         self.assertEqual(self.p.text_content("#samples"), "1600")
         self.assertEqual(self.p.text_content("#spacing"), "10Hz")
         self.p.click("#nextLab")
+        self.p.wait_for_selector('[data-lab="framing"]')
+        self.p.click("#nextLab")
         self.p.wait_for_selector('[data-lab="convolution"]')
+
+    def test_framing(self):
+        self.select("framing")
+        self.assertTrue(self.p.is_disabled("#undoPacket"))
+        self.assertEqual(self.p.input_value("#packetSize"), "320")
+
+        def counters():
+            return tuple(int(self.p.text_content("#"+key)) for key in
+                         ("received", "frameCount", "tailLength"))
+
+        self.assertEqual(counters(), (0, 0, 0))
+        self.p.click("#pushPacket")
+        self.assertEqual(counters(), (320, 0, 320))
+        self.assertIn("还差 80 点", self.p.inner_text("#frameReadout"))
+        self.p.click("#pushPacket")
+        self.assertEqual(counters(), (640, 2, 320))
+        self.assertIn("起点为 0、160", self.p.inner_text("#frameReadout"))
+        self.assertIn("25 ms 凑齐，40 ms 交付", self.p.inner_text("#frameTimes"))
+        self.assertEqual(self.p.locator("#frameTimes strong").all_inner_texts(),
+                         ["多等 15 ms", "多等 5 ms"])
+        self.p.click("#pushPacket")
+        self.assertEqual(counters(), (960, 4, 320))
+        self.assertIn("起点为 320、480", self.p.inner_text("#frameReadout"))
+        self.assertIn("55 ms 凑齐，60 ms 交付", self.p.inner_text("#frameTimes"))
+        self.assertIn("留存 [640,960)", self.p.text_content("#frameGraph"))
+        self.assertIn("累计输出 0 帧，保留缓存输出 4 帧", self.p.inner_text("#noCarry"))
+        self.p.click("#undoPacket")
+        self.assertEqual(counters(), (640, 2, 320))
+        self.p.click("#reset")
+        self.p.select_option("#packetSize", "257")
+        for _ in range(2):
+            self.p.click("#pushPacket")
+        self.assertEqual(counters(), (514, 1, 354))
+        self.assertIn("32.125 ms 交付", self.p.inner_text("#frameTimes"))
+        self.assertIn("多等 7.125 ms", self.p.inner_text("#frameTimes"))
+        self.p.select_option("#packetSize", "80")
+        self.p.click("#pushPacket")
+        self.assertEqual(counters(), (594, 2, 274))
+        self.p.select_option("#packetSize", "480")
+        self.p.click("#pushPacket")
+        self.assertEqual(counters(), (1074, 5, 274))
+        self.assertIn("起点为 320、480、640", self.p.inner_text("#frameReadout"))
+        self.assertIn("累计输出 1 帧", self.p.inner_text("#noCarry"))
+        self.p.click("#reset")
+        self.assertEqual(counters(), (0, 0, 0))
+        self.assertEqual(self.p.input_value("#packetSize"), "320")
+
+    def test_mixed_packets(self):
+        # Compare each incremental step against framing the whole prefix from zero.
+        sizes = np.random.default_rng(16).integers(1, 1025, size=300).tolist()
+        states = self.p.evaluate("""sizes=>{
+            let state=emptyStream
+            return sizes.map(size=>state=receive(state,size))
+        }""", sizes)
+        total = count = solo = 0
+        for n, state in zip(sizes, states):
+            total += n
+            starts = range(0, total-399, 160)
+            solo += len(range(0, n-399, 160))
+            self.assertEqual(state["starts"], list(starts[count:]))
+            count = len(starts)
+            self.assertEqual(state["next"], count*160)
+            self.assertEqual(state["end"], total)
+            self.assertEqual(state["solo"], solo)
+
+    def test_framing_scroll(self):
+        # A 257-point packet can have only one sample left on the visible axis.
+        self.p.set_viewport_size({"width": 320, "height": 650})
+        self.select("framing")
+        self.p.select_option("#packetSize", "257")
+        self.assertTrue(self.p.evaluate("""()=>{
+            const graph=$("frameGraph")
+            for(let i=0;i<161;i++){
+                $("pushPacket").click()
+                for(const rect of graph.querySelectorAll("rect")){
+                    if(+rect.getAttribute("width")<0)return false
+                }
+                for(const text of graph.querySelectorAll("text")){
+                    const b=text.getBBox()
+                    if(b.x < -1 || b.x+b.width>graph.clientWidth+1)return false
+                }
+            }
+            return true
+        }"""))
+        self.assertEqual(self.p.text_content("#received"), str(161*257))
 
 
 if __name__ == "__main__":

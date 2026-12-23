@@ -21,7 +21,7 @@ TOPICS = {1: "时域",4: "变换域",6: "数字处理",9: "语音分析",13: "�
 LABS = {3: ("explorer#convolution","逐步手算卷积"),5: ("explorer#poles","移动极点"),
         6: ("explorer#alias","改变采样率"),7: ("explorer#spectrum","比较分析窗"),
         9: ("scope","听声音，看声谱"),10: ("scope","核对基频"),11: ("scope","比较两个元音"),
-        13: ("scope#vad","调整语音检测门限")}
+        13: ("scope#vad","调整语音检测门限"),16: ("explorer#framing","逐包观察分帧")}
 
 
 def encoded(relative):
@@ -63,6 +63,14 @@ def render():
     for key in ("explorer","scope"):
         page = re.sub(r'(<a href="https://github.com/[^"]+/dsp/'+key+r'\.html")>',
                       rf'\1 class="lab" data-open="{key}">',page)
+    # Keep the two general-purpose links on the cover. In a lesson, link
+    # directly to the same tab as its experiment button.
+    sections = re.split(r'(?=<div class="anchor")',page)
+    assert len(sections)==len(NAMES)+1
+    for i,(key,_) in LABS.items():
+        first=key.split("#")[0]
+        sections[i]=sections[i].replace(f'class="lab" data-open="{first}"',f'class="lab" data-open="{key}"')
+    page="".join(sections)
     page = re.sub(r'<a href="([^"]+\.wav)">(.*?)</a>', player, page)
     page = re.sub(r'src="([^"]+\.png)"', lambda m:f'src="data:image/png;base64,{encoded(m[1])}"',page)
     page = re.sub(r'href="([^"]+\.png)"', lambda m:f'href="{BASE}{m[1]}" data-plot="data:image/png;base64,{encoded(m[1])}"',page)
@@ -80,9 +88,10 @@ def check(tab):
     tab.on("pageerror",lambda e: errors.append(str(e)))
     assert tab.evaluate("Array.from(document.querySelectorAll('article img')).every(i=>i.naturalWidth>0)")
     assert tab.locator('article .anchor').count()==18
-    assert tab.locator("article img").count()==23
+    assert tab.locator("article img").count()==24
     assert tab.locator("button[data-open]").count()==len(LABS)
-    assert tab.locator("a.lab").count()==3
+    assert tab.locator("a.lab").evaluate_all("links=>links.map(a=>a.dataset.open)")==[
+        "explorer","scope","scope#vad","explorer#framing"]
     assert tab.evaluate("""[...document.querySelectorAll('a.lab,a[data-plot]')].every(a=>
         a.href.startsWith("https://github.com/"))""")
     with tab.expect_download() as saved:
@@ -120,6 +129,12 @@ def check(tab):
             sel={"scope":"#filename","scope#vad":"#vadChart"}.get(name,f'[data-lab="{name.partition("#")[2]}"]')
             frame=tab.frame_locator("iframe")
             frame.locator(sel).wait_for(state="visible",timeout=8000)
+            if name=="explorer#framing":
+                for expected in ("0","2","4"):
+                    frame.locator("#pushPacket").click()
+                    assert frame.locator("#frameCount").inner_text()==expected
+                    assert frame.locator("#tailLength").inner_text()=="320"
+                assert "55 ms 凑齐，60 ms 交付" in frame.locator("#frameTimes").inner_text()
             if name=="scope#vad":
                 frame.locator('[data-vad="noisy"]').click()
                 assert "漏掉" in frame.locator("#vadAdvice").inner_text()

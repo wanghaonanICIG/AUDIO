@@ -30,7 +30,7 @@ header{background:#112f42;color:#f3fbfc}
 .brand h1{font-weight:700;font-size:22px;letter-spacing:.02em;display:flex;gap:14px;align-items:center}
 .brand svg{width:50px;height:42px}
 .mark{font:12px/1.6 var(--mono);letter-spacing:.12em;color:#a6dcd0}
-nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #3b5564}
+nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid #3b5564}
 nav a{font-size:16px;font-weight:550;padding:15px 5px 13px;display:flex;align-items:center;justify-content:center;gap:14px;color:#d3e4ed;text-decoration:none;border-bottom:3px solid transparent}
 nav a:hover{background:#ffffff07}
 nav a[aria-current]{color:white;background:#22475a;border-color:#7ee3c1}
@@ -119,6 +119,17 @@ details p b{color:var(--ink)}
 .audio .stop{grid-column:1/-1}
 .audio + p{margin-top:9px}
 #specHint{font-size:14px;margin-top:9px;color:var(--sub)}
+#packetControls{display:flex;gap:8px;align-items:center}
+#packetControls select{margin:0;width:auto;flex:1}
+#packetControls button,#packetControls select{padding:7px 10px}
+#packetStamp{color:var(--sub);font-size:14px;margin:14px 0 8px}
+#packetStamp+.legend{gap:5px 10px}
+#frameGraph .interval{font:11px var(--mono)}
+#frameReadout{font-size:14px;margin-top:12px;overflow-wrap:anywhere}
+#frameTimes{font-size:14px;color:var(--sub);overflow-wrap:anywhere}
+#frameTimes p{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#frameTimes b{display:block;color:var(--accent)}
+#frameTimes strong{color:var(--orange);display:block}
 [hidden]{display:none!important}
 @media(max-width:920px){
   .grid{grid-template-columns:minmax(0,1fr) 288px;gap:13px}
@@ -164,8 +175,13 @@ details p b{color:var(--ink)}
   details p{font-size:14px;margin:0 13px 13px}
   .foot span{max-width:50%}
 }
+@media(max-width:410px){
+  nav a{padding-inline:1px;font-size:clamp(11px,3.5vw,14px)}
+  #packetControls{gap:5px}
+  #packetControls button,#packetControls select{padding:7px 6px;font-size:13px}
+  #packetStamp{font-size:13px}
+}
 @media(max-width:350px){
-  nav a{font-size:13px}
   .metric b,.metric b.words{font-size:14px}
   .metric small{font-size:11px}
 }
@@ -184,6 +200,7 @@ details p b{color:var(--ink)}
       <a href="#poles"><span>02</span>极点与稳定</a>
       <a href="#alias"><span>03</span>采样与混叠</a>
       <a href="#spectrum"><span>04</span>窗与频谱</a>
+      <a href="#framing"><span>05</span>流式分帧</a>
     </nav>
   </div>
 </header>
@@ -373,6 +390,48 @@ details p b{color:var(--ink)}
     </details>
   </section>
 
+  <section data-lab="framing" aria-label="流式分帧" hidden>
+    <div class="grid">
+      <div class="card visual">
+        <div id="packetControls">
+          <label for="packetSize">包长</label>
+          <select id="packetSize">
+            <option value="80">80 点</option><option value="160">160 点</option>
+            <option value="257">257 点</option><option value="320" selected>320 点</option>
+            <option value="400">400 点</option><option value="480">480 点</option>
+          </select>
+          <button id="undoPacket">撤回</button>
+          <button id="pushPacket" class="primary">收一包</button>
+        </div>
+        <p id="packetStamp"></p>
+        <div class="legend">
+          <span><i></i>本包</span><span><i class="green"></i>新帧</span><span><i class="swatch"></i>旧帧</span>
+          <span><i class="ghost"></i>未满</span><span><i class="orange"></i>留存</span>
+        </div>
+        <svg id="frameGraph" class="plot" role="img" aria-label="输入包、跨包帧和留存样本在同一时间轴上的位置"></svg>
+        <div aria-live="polite" aria-atomic="true">
+          <div class="metric">
+            <div><small>累计样本</small><b id="received"></b></div>
+            <div><small>累计帧数</small><b id="frameCount"></b></div>
+            <div><small>留存点数</small><b class="orange" id="tailLength"></b></div>
+          </div>
+          <p id="frameReadout"></p>
+        </div>
+        <p class="note">横轴从第 0 点开始，随收包向右移动。区间 [a,b) 不含 b。每交付一帧，只移走最早的 160 点。可中途换包长。</p>
+      </div>
+      <aside class="card">
+        <h3>凑齐了，还要等多久？</h3>
+        <div id="frameTimes"></div>
+        <p class="compact line">假设每毫秒录入 16 点。样本逐点可见时，帧末边界除以 16 就是凑齐时刻。整包交付时，要等到包末。</p>
+        <div class="feedback"><b>如果每包结束都清空缓存</b><p id="noCarry"></p></div>
+      </aside>
+    </div>
+    <details><summary>模型还要看未来 3 帧，第一帧何时能用？</summary>
+      <p>重置后连收 3 包。第一帧在 25 ms 凑齐，40 ms 随第 2 包交付。再看第 4 帧 [480,880)，它在 55 ms 凑齐，<b>60 ms</b> 随第 3 包交付。这时未来的 3 帧都到了。</p>
+      <p>等待第 2 包时已经录入了部分未来样本，所以不能把 40 ms 与 3 个帧移直接相加。这里只算录音和打包时间，未计传输与推理耗时。</p>
+    </details>
+  </section>
+
   <div class="foot"><span>本地计算 · 无需联网或上传音频</span><a id="nextLab" href="#poles"></a></div>
 </main>
 <script>
@@ -386,7 +445,8 @@ const labs = {
   convolution:["README 03　/　时域","回声怎样叠到原声上？","先把 h 翻转，再向右移 n 格。点“下一步”，看哪几拍会相遇。"],
   poles:["README 05　/　Z 变换","一个冲激会响多久？","半径控制消长，角度控制振荡。观察极点穿过单位圆时的变化。"],
   alias:["README 06　/　采样","为什么 7 kHz 会听成 1 kHz？","先比较两条曲线经过黑点的位置，再沿着下图的折线找出观测频率。"],
-  spectrum:["README 07　/　频域","把零补在末尾，能分开两个音吗？","看绿色曲线的形状，再数蓝色格点。两者会同时变化吗？"]
+  spectrum:["README 07　/　频域","把零补在末尾，能分开两个音吗？","看绿色曲线的形状，再数蓝色格点。两者会同时变化吗？"],
+  framing:["README 16　/　实时处理","一包声音能交付几帧？","16 kHz 采样，窗长 400 点，帧移 160 点。先连收两包，看看第一帧横跨了哪些包。"]
 };
 function buttons(group,selected) {
   for (const b of $(group).querySelectorAll("button")) b.setAttribute("aria-pressed",b.dataset.case===selected);
@@ -796,8 +856,95 @@ function renderSpectrum(){
   surface("specGraph",H,s,$("specHint").textContent+"DFT 格点间距 "+fmt(step,3)+" Hz。");
 }
 
-const renderers={convolution:renderConv,poles:renderPole,alias:renderAlias,spectrum:renderSpectrum};
-const resetters={convolution:()=>pickConv("echo"),poles:()=>setPole(.9,0),alias:()=>setAlias(8000,7000),spectrum:()=>setSpectrum(false,true,25,4)};
+// Only sample indices are needed. Keep one snapshot per packet for undo.
+const frameSize=400,hop=160,packets=[];
+const emptyStream={end:0,next:0,solo:0,starts:[]};
+function receive(previous,size){
+  const start=previous.end,end=start+size,starts=[];
+  let next=previous.next;
+  while(next+frameSize<=end){
+    starts.push(next);
+    next+=hop;
+  }
+  const solo=previous.solo+Math.max(0,1+Math.floor((size-frameSize)/hop));
+  return {start,end,next,solo,starts};
+}
+function resetFraming(){
+  packets.length=0;
+  $("packetSize").value="320";
+  renderFraming();
+}
+$("pushPacket").onclick=()=>{
+  packets.push(receive(packets.at(-1)||emptyStream,+$("packetSize").value));
+  renderFraming();
+};
+$("undoPacket").onclick=()=>{packets.pop();renderFraming()};
+$("packetSize").onchange=renderFraming;
+function renderFraming(){
+  const num=packets.length;
+  const {start,end,next,solo,starts}=packets.at(-1)||emptyStream;
+  const tail=end-next,frames=next/hop;
+  const ms=n=>fmt(n*1000/Fs)+" ms";
+  const interval=(a,b)=>"["+a+","+b+")";
+  $("undoPacket").disabled=!num;
+  $("packetStamp").textContent=num?"第 "+num+" 包　"+interval(start,end)+" · "+ms(end)+" 到齐":
+    "尚未收包 · 点击“收一包”开始";
+  $("received").textContent=end;
+  $("frameCount").textContent=frames;
+  $("tailLength").textContent=tail;
+  $("frameReadout").innerHTML="本次输出 <b class='green'>"+starts.length+" 帧</b>"+
+    (starts.length?"，起点为 "+starts.join("、"):"")+"。下一帧从 "+next+" 开始，还差 "+(frameSize-tail)+" 点。";
+  const timing=starts.map(a=>{
+    const b=a+frameSize;
+    return "<p><b>帧 "+(1+a/hop)+"　"+interval(a,b)+"</b>"+ms(b)+" 凑齐，"+ms(end)+" 交付"+
+      "<strong>多等 "+ms(end-b)+"</strong></p>";
+  });
+  $("frameTimes").innerHTML=timing.join("")||(num?
+    "本包没有新帧。已留 "+tail+" 点，下一帧将在 "+ms(next+frameSize)+" 凑齐。":
+    "第一帧 [0,400) 要录 25 ms。若每 "+ms(+$("packetSize").value)+" 交付一包，第一帧会在哪一包里凑齐？");
+  $("noCarry").textContent="逐包独立处理累计输出 "+solo+" 帧，保留缓存输出 "+frames+
+    " 帧。"+(num&&end>=frameSize?"试着对照帧与包的边界。":"短于 400 点的包单独凑不出一帧。");
+
+  // Four rows give every newly emitted frame a full bar, even with a 480-sample packet.
+  const W=$("frameGraph").clientWidth,left=48,right=W-14;
+  if(right<=left)return; // A parent dialog may still be hidden during loading.
+  const origin=Math.max(0,next-4*hop),span=4*hop+frameSize;
+  const x=n=>left+(n-origin)*(right-left)/span;
+  let s=text(0,16,"样本号","minor","start");
+  const tick=String(origin+span).length*7+12;
+  const stride=hop*Math.max(1,Math.ceil(tick/(x(origin+hop)-left)));
+  for(let n=origin;n<=origin+span;n+=stride){
+    s+=line(x(n),24,x(n),251)+text(x(n),16,n,"minor");
+  }
+  s+=text(0,52,"输入","axis","start");
+  // Partially visible packets are clipped at the left edge, never rescaled.
+  for(let i=num-1;i>=0 && packets[i].end>origin;i--){
+    const p=packets[i],a=x(Math.max(origin,p.start)),w=x(p.end)-a;
+    const label="包 "+(i+1),latest=i===num-1;
+    s+=rect(a,31,w-Math.min(1,w/2),30,latest?C.ink:"#dce7ee",3);
+    if(w>23+7*String(i+1).length)s+=text(a+w/2,51,label,latest?"white":"");
+  }
+  if(!num)s+=text(left,52,"等待第 1 包","minor","start");
+  else s+=line(x(end),26,x(end),253,C.red,1.5,"3 4");
+  for(let i=0;i<4;i++){
+    const a=origin+i*hop,b=a+frameSize,y=76+i*35,w=x(b)-x(a);
+    const emitted=b<=end,fresh=starts.includes(a);
+    const label="帧 "+(a/hop+1),range=interval(a,b);
+    s+=text(0,y+18,label.length>6?"帧":label,"minor","start");
+    if(emitted)s+=rect(x(a),y,w,26,fresh?C.green:C.tint);
+    else s+='<rect x="'+x(a)+'" y="'+y+'" width="'+w+'" height="26" rx="4" fill="#f7f9fa" stroke="#8297a1" stroke-dasharray="4 3"/>';
+    s+=text(x(a)+w/2,y+17,range.length*6.65+4<=w?range:a,fresh?"interval white":"interval");
+  }
+  s+=text(0,243,"留存","axis","start");
+  s+=rect(x(next),225,x(next+frameSize)-x(next),26,"#fceadd");
+  if(tail)s+=rect(x(next),225,x(end)-x(next),26,C.red);
+  const kept=tail?"留存 "+interval(next,end):"尚无留存";
+  s+=text(W/2,274,kept+"　·　浅橙部分还没收到","minor");
+  surface("frameGraph",292,s,$("packetStamp").textContent+"。"+$("frameReadout").textContent+kept+"。");
+}
+
+const renderers={convolution:renderConv,poles:renderPole,alias:renderAlias,spectrum:renderSpectrum,framing:renderFraming};
+const resetters={convolution:()=>pickConv("echo"),poles:()=>setPole(.9,0),alias:()=>setAlias(8000,7000),spectrum:()=>setSpectrum(false,true,25,4),framing:resetFraming};
 let current;
 const visited=new Set();
 function resetLab(){
