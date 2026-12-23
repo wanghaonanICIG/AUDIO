@@ -174,6 +174,21 @@ def show_tf(ax,t,f,X):
     ax.set(ylim=(0,4000),ylabel="频率 / Hz")
 
 
+def denoise(noisy, wrong_noise=False):
+    """第 14 讲，按固定前导区估噪，返回信号、误差和绘图数据。"""
+    F,T,Y=sig.stft(noisy,FS,nperseg=400,noverlap=240,nfft=512)
+    opts=dict(fs=FS,nperseg=400,noverlap=240,nfft=512)
+    _,rec=sig.istft(Y,**opts)
+    err=np.max(np.abs(rec-noisy))
+    assert err<1e-10
+    lo,hi=(.30,.45) if wrong_noise else (.02,.18)
+    N=np.mean(np.abs(Y[:,(T>lo)&(T<hi)])**2,axis=1,keepdims=True)
+    smooth=sig.convolve2d(np.abs(Y)**2,np.ones((1,7))/7,mode="same",boundary="symm")
+    gain=np.clip(1-N/(smooth+1e-12),.08,1)
+    _,enh=sig.istft(Y*gain,**opts)
+    return enh,err,F,T,Y,opts
+
+
 def speech(period=100, wrong_noise=False):
     rng=np.random.default_rng(2026)
     va=vowel([750,1200,2550],period)
@@ -250,16 +265,7 @@ def speech(period=100, wrong_noise=False):
     b.set(ylabel="过零比例",xlabel="时间 / s")
     save("vad")
 
-    F,T,Y=sig.stft(noisy,FS,nperseg=400,noverlap=240,nfft=512)
-    opts=dict(fs=FS,nperseg=400,noverlap=240,nfft=512)
-    _,rec=sig.istft(Y,**opts)
-    err=np.max(np.abs(rec-noisy))
-    assert err<1e-10
-    lo,hi=(.30,.45) if wrong_noise else (.02,.18)
-    N=np.mean(np.abs(Y[:,(T>lo)&(T<hi)])**2,axis=1,keepdims=True)
-    smooth=sig.convolve2d(np.abs(Y)**2,np.ones((1,7))/7,mode="same",boundary="symm")
-    gain=np.clip(1-N/(smooth+1e-12),.08,1)
-    _,enh=sig.istft(Y*gain,**opts)
+    enh,err,F,T,Y,opts=denoise(noisy,wrong_noise)
     audio("enhanced",enh)
     def snr(x):
         return 20*np.log10(np.linalg.norm(clean)/np.linalg.norm(x-clean))

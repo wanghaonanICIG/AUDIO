@@ -33,7 +33,7 @@ math{font-size:1.1em}math[display=inline]{max-width:100%;overflow:auto hidden;ve
 summary{cursor:pointer;font-weight:650}
 table{border-collapse:collapse;min-width:540px;width:100%;font-size:16px}
 th,td{text-align:left;padding:11px;border-bottom:1px solid var(--rule)}
-th{background:var(--navy);color:white}
+th{background:var(--navy);color:white;white-space:nowrap}
 .player{display:inline-block;width:48%;min-width:230px;padding:8px;color:var(--teal);font-size:15px}
 audio{width:100%;display:block;height:42px;margin-top:6px}
 button,.lab{cursor:pointer;display:inline-block;border:none;background:var(--teal);color:white;font:inherit;font-weight:600;font-size:15px;line-height:1.6;padding:8px 15px;border-radius:9px;text-decoration:none}
@@ -57,6 +57,8 @@ body:has(dialog[open]){overflow:hidden}
   img{display:block;width:auto;max-width:98%;max-height:77mm;margin:8px auto;break-inside:avoid}
   .player{display:inline;width:auto;min-width:0;font-size:9pt;padding:2px}
   .player:before{content:'♪ '}
+  .print-resource{font-size:10pt}
+  .print-resource a{text-decoration:underline}
   .scroll,pre,math,p:has(math[display=block]){overflow:visible!important}
   pre{white-space:pre-wrap;font-size:8.8pt;break-inside:avoid}
   p:has(math[display=block]){padding:7px}
@@ -68,6 +70,7 @@ body:has(dialog[open]){overflow:hidden}
   a{text-decoration:none}code{padding:0;background:none}
   article>header{margin-top:5mm}
   article>p:has(img){break-inside:avoid}
+  article .scroll{overflow:visible}
   article p{margin:.54em 0}
   article h3{margin:.9em 0 .45em}
   article img{margin:6px auto}

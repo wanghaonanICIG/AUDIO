@@ -79,6 +79,9 @@ def check(tab):
     tab.on("pageerror",lambda e: errors.append(str(e)))
     assert tab.evaluate("Array.from(document.images).every(i=>i.naturalWidth>0)")
     assert tab.locator('article .anchor').count()==18
+    assert tab.locator("img").count()>=22
+    assert tab.locator("button[data-open]").count()==len(LABS)
+    assert tab.locator("a.lab").count()==2
     assert tab.evaluate("""[...document.querySelectorAll('a[href^="#"]')].every(a=>
       document.getElementById(a.hash.slice(1)))""")
     for width in (360,768,1280):
@@ -88,12 +91,21 @@ def check(tab):
             tab.click("#menu")
             tab.click('aside a[href="#s10"]')
             assert not tab.locator("aside").is_visible()
+        if width==360:
+            assert tab.evaluate("document.getElementById('s10').getBoundingClientRect().top<20")
         if width==768:
             continue
         for name in ("explorer#convolution","explorer#alias","explorer#poles","explorer#spectrum","scope"):
             tab.locator(f'[data-open="{name}"]').first.click()
             sel="#filename" if name=="scope" else f'[data-lab="{name.split("#")[1]}"]'
             tab.frame_locator("iframe").locator(sel).wait_for(state="visible",timeout=8000)
+            if name=="scope" and width==1280:
+                frame=tab.frame_locator("iframe")
+                frame.locator("#file").set_input_files(str(HERE/"clean.wav"))
+                frame.locator("#filename").filter(has_text="clean.wav").wait_for()
+                frame.locator("#seek").fill("130")
+                assert frame.locator("#peak").inner_text()=="312.5 Hz"
+                assert "160" in frame.locator("#pitch").inner_text()
             tab.click("#close")
             tab.locator("iframe").wait_for(state="detached")
     assert tab.evaluate("""async()=>{for(const a of document.querySelectorAll("audio")){
@@ -108,7 +120,13 @@ def print_book(tab):
     tab.emulate_media(media="print")
     tab.evaluate("""()=>{
         document.querySelectorAll('details').forEach(d=>d.open=true);
-        document.querySelectorAll("a.lab").forEach(a=>a.replaceWith(a.textContent));
+        document.querySelectorAll("a.lab").forEach(a=>{
+          a.href='https://github.com/wanghaonanICIG/AUDIO/raw/refs/heads/signals-and-systems/dsp/'+a.dataset.open+'.html'
+          a.className=''
+        });
+        const lead=document.querySelector("article p:nth-of-type(2)");
+        lead.innerHTML='<a href="https://github.com/wanghaonanICIG/AUDIO/raw/refs/heads/signals-and-systems/dsp/tutorial.html">配套有声版与实验工具</a>　·　'+lead.innerHTML;
+        lead.classList.add("print-resource");
         document.querySelectorAll("audio").forEach(a=>a.remove());
         document.querySelectorAll('.anchor').forEach(a=>{
           let heading=a.nextElementSibling;
@@ -174,7 +192,7 @@ if __name__=="__main__":
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             browser=p.chromium.launch(executable_path=shutil.which("chromium"))
-            tab=browser.new_page()
+            tab=browser.new_page(offline=True)
             tab.set_content(HTML.read_text())
             tab.evaluate("document.fonts.ready")
             if args.check:
