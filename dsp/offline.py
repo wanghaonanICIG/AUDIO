@@ -20,7 +20,8 @@ NAMES = ["波形与时间", "系统的性质", "离散卷积", "频率响应", "
 TOPICS = {1: "时域",4: "变换域",6: "数字处理",9: "语音分析",13: "实战",16: "进阶",18: "复习"}
 LABS = {3: ("explorer#convolution","逐步手算卷积"),5: ("explorer#poles","移动极点"),
         6: ("explorer#alias","改变采样率"),7: ("explorer#spectrum","比较分析窗"),
-        9: ("scope","听声音，看声谱"),10: ("scope","核对基频"),11: ("scope","比较两个元音")}
+        9: ("scope","听声音，看声谱"),10: ("scope","核对基频"),11: ("scope","比较两个元音"),
+        13: ("scope#vad","调整语音检测门限")}
 
 
 def encoded(relative):
@@ -60,11 +61,11 @@ def render():
             page = re.sub(r'(<h2 [^>]+>'+f'{i:02}'+r'[^<]*</h2>)',
                           r'\1'+f'<button data-open="{key}">动手试试　·　{label} ↗</button>',page)
     for key in ("explorer","scope"):
-        page = re.sub(r'<a href="https://github.com/[^"]+/dsp/'+key+r'\.html">',
-                      f'<a href="#top" class="lab" data-open="{key}">',page)
+        page = re.sub(r'(<a href="https://github.com/[^"]+/dsp/'+key+r'\.html")>',
+                      rf'\1 class="lab" data-open="{key}">',page)
     page = re.sub(r'<a href="([^"]+\.wav)">(.*?)</a>', player, page)
     page = re.sub(r'src="([^"]+\.png)"', lambda m:f'src="data:image/png;base64,{encoded(m[1])}"',page)
-    page = re.sub(r'href="([^"]+\.png)"', lambda m:f'href="data:image/png;base64,{encoded(m[1])}" download="windows.png"',page)
+    page = re.sub(r'href="([^"]+\.png)"', lambda m:f'href="{BASE}{m[1]}" data-plot="data:image/png;base64,{encoded(m[1])}"',page)
     page = re.sub(r'href="(?!#|https:|data:)', 'href="'+BASE,page)
     page = re.sub(r'<table\b','<div class="scroll"><table',page).replace('</table>', '</table></div>')
     page = page.replace('</span> · <span class="player">','</span> <span class="player">')
@@ -79,9 +80,14 @@ def check(tab):
     tab.on("pageerror",lambda e: errors.append(str(e)))
     assert tab.evaluate("Array.from(document.querySelectorAll('article img')).every(i=>i.naturalWidth>0)")
     assert tab.locator('article .anchor').count()==18
-    assert tab.locator("article img").count()==22
+    assert tab.locator("article img").count()==23
     assert tab.locator("button[data-open]").count()==len(LABS)
-    assert tab.locator("a.lab").count()==2
+    assert tab.locator("a.lab").count()==3
+    assert tab.evaluate("""[...document.querySelectorAll('a.lab,a[data-plot]')].every(a=>
+        a.href.startsWith("https://github.com/"))""")
+    with tab.expect_download() as saved:
+        tab.locator('a[data-plot]').click()
+    assert saved.value.path().read_bytes()==(ROOT/"signals/05.png").read_bytes()
     assert tab.evaluate("""[...document.querySelectorAll('a[href^="#"]')].every(a=>
       document.getElementById(a.hash.slice(1)))""")
     for width in (360,768,1280):
@@ -100,14 +106,29 @@ def check(tab):
         if width==360:
             assert tab.evaluate("Array.from(document.querySelectorAll('article .scroll')).every(e=>e.scrollWidth<=e.clientWidth+1)")
             assert tab.evaluate("document.getElementById('s10').getBoundingClientRect().top<20")
+            tab.locator("#s17").evaluate("e=>e.scrollIntoView()")
+            tab.wait_for_selector('aside a[href="#s17"][aria-current]',state="attached")
+            tab.click("#menu")
+            assert tab.evaluate("""()=>{const a=document.activeElement, r=a.getBoundingClientRect();
+                return a.hash==="#s17"&&r.y>0&&r.bottom<innerHeight}""")
+            tab.keyboard.press("Escape")
+            assert tab.evaluate("document.activeElement.id==='menu'")
         if width==768:
             continue
-        for name in ("explorer#convolution","explorer#alias","explorer#poles","explorer#spectrum","scope"):
+        for name in dict.fromkeys(k for k,label in LABS.values()):
             tab.locator(f'[data-open="{name}"]').first.click()
-            sel="#filename" if name=="scope" else f'[data-lab="{name.split("#")[1]}"]'
-            tab.frame_locator("iframe").locator(sel).wait_for(state="visible",timeout=8000)
+            sel={"scope":"#filename","scope#vad":"#vadChart"}.get(name,f'[data-lab="{name.partition("#")[2]}"]')
+            frame=tab.frame_locator("iframe")
+            frame.locator(sel).wait_for(state="visible",timeout=8000)
+            if name=="scope#vad":
+                frame.locator('[data-vad="noisy"]').click()
+                assert "漏掉" in frame.locator("#vadAdvice").inner_text()
+                frame.locator("#openDb").fill("2")
+                assert frame.locator("#vadIntervals").inner_text()=="[0.115, 1.800) s"
+                assert frame.locator("#vadCount").inner_text()=="开门 2 次 · 保留 1 段"
+                frame.locator("#vadLower").click()
+                assert frame.locator("#vadIntervals").inner_text().split()==["[0.115,","0.885)","s","[0.915,","1.705)","s"]
             if name=="scope" and width==1280:
-                frame=tab.frame_locator("iframe")
                 frame.locator("#file").set_input_files(str(HERE/"clean.wav"))
                 frame.locator("#filename").filter(has_text="clean.wav").wait_for()
                 frame.locator("#seek").fill("130")
@@ -118,6 +139,16 @@ def check(tab):
     assert tab.evaluate("""async()=>{for(const a of document.querySelectorAll("audio")){
         a.muted=true; await a.play();if(!a.duration)return false;a.pause()
     }return true}""")
+    assert tab.evaluate("""()=>{
+        const sections=[...document.querySelectorAll('details')];
+        sections[0].open=true;
+        window.dispatchEvent(new Event("beforeprint"));
+        const opened=sections.every(s=>s.open);
+        window.dispatchEvent(new Event("afterprint"));
+        const restored=sections[0].open&&sections.slice(1).every(s=>!s.open);
+        sections[0].open=false;
+        return opened&&restored;
+    }""")
     assert not errors,errors
     print([(x,tab.locator(x).count()) for x in ('img','audio','math','table','details','button[data-open]')])
 
@@ -127,10 +158,6 @@ def print_book(tab):
     tab.emulate_media(media="print")
     tab.evaluate("""()=>{
         document.querySelectorAll('details').forEach(d=>d.open=true);
-        document.querySelectorAll("a.lab").forEach(a=>{
-          a.href='https://github.com/wanghaonanICIG/AUDIO/raw/refs/heads/signals-and-systems/dsp/'+a.dataset.open+'.html'
-          a.className=''
-        });
         const lead=document.querySelector("article p:nth-of-type(2)");
         lead.innerHTML='<a href="https://github.com/wanghaonanICIG/AUDIO/raw/refs/heads/signals-and-systems/dsp/tutorial.html">配套有声版与实验工具</a>　·　'+lead.innerHTML;
         lead.classList.add("print-resource");
@@ -178,6 +205,7 @@ def print_book(tab):
         anchors={l["nameddest"]:p+1 for page in book for l in page.get_links()
                  if (p:=l.get("page")) is not None and p>=0 and "nameddest" in l}
         assert starts==anchors and anchors["s01"]==3
+        assert not any(l.get('uri','').startswith('data:') for p in book for l in p.get_links())
         toc=[[1,"封面",1],[1,"目录",2]]
         for i,name in enumerate(NAMES,1):
             key=f"s{i:02}" if i<=17 else "lab"

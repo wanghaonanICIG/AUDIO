@@ -91,6 +91,7 @@ body:has(dialog[open]){overflow:hidden}
   h1,h2,h3,summary{break-after:avoid}p{margin:.65em 0;widows:2;orphans:2}
   img{display:block;width:auto;max-width:98%;max-height:77mm;margin:8px auto;break-inside:avoid}
   .player{display:inline;width:auto;min-width:0;font-size:9pt;padding:2px}
+  a.lab{display:inline!important;padding:0;background:none;color:var(--teal)}
   .player:before{content:'♪ '}
   .print-resource{font-size:10pt}
   .print-resource a{text-decoration:underline}
@@ -133,9 +134,23 @@ __ARTICLE__
 <button id="exit" type="button">返回正文</button></div></header>
 <div class="viewport"><img id="enlarged" alt=""></div><p id="caption"></p></dialog>
 <script>
+let folded=[];
+window.addEventListener("beforeprint",()=>{
+ folded.push(...document.querySelectorAll("details:not([open])"));
+ folded.forEach(d=>d.open=true);
+});
+window.addEventListener("afterprint",()=>{
+ folded.forEach(d=>d.open=false);folded=[];
+});
 const nav=document.querySelector("aside"),menu=document.getElementById("menu");
 const dialog=document.getElementById("experiment"),labs=__LABS__;
 let url=null;
+document.querySelectorAll('a[data-plot]').forEach(link=>link.onclick=e=>{
+ e.preventDefault();
+ const download=document.createElement('a');
+ download.href=link.dataset.plot;download.download='windows.png';
+ download.click();
+});
 document.querySelectorAll('table').forEach(table=>{
  const fields=Array.from(table.querySelectorAll('thead th'),h=>h.textContent);
  table.querySelectorAll('tbody tr').forEach(row=>Array.from(row.cells,(td,i)=>td.dataset.label=fields[i]));
@@ -163,10 +178,25 @@ document.querySelectorAll('article img').forEach((img,i)=>{
 function toggle(open){
   nav.classList.toggle("open",open);
   menu.setAttribute("aria-expanded",String(open));
+  if(open){
+    const active=nav.querySelector('[aria-current]')||nav.querySelector("a");
+    nav.scrollTop=active.offsetTop-nav.clientHeight*.4;
+    active.focus({preventScroll:true});
+  }
 }
 menu.onclick=()=>toggle(!nav.classList.contains("open"));
-nav.onclick=e=>{if(e.target.closest('a'))toggle(false)};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
+nav.onclick=e=>{
+  const link=e.target.closest("a");
+  if(!link)return;
+  toggle(false);
+  const anchor=document.getElementById(link.hash.slice(1));
+  const heading=anchor===document.querySelector("main")?anchor.querySelector("h1"):anchor?.nextElementSibling;
+  if(heading){
+    heading.tabIndex=-1;
+    requestAnimationFrame(()=>heading.focus({preventScroll:true}));
+  }
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape' && nav.classList.contains('open')){toggle(false);menu.focus()}});
 const chapters=Array.from(document.querySelectorAll('article .anchor'));
 function current() {
   let active=chapters.filter(a=>a.getBoundingClientRect().top<innerHeight*.28).pop();

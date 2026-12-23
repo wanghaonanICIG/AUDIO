@@ -1,4 +1,4 @@
-"""第 7、15、16 讲的附加实验。运行 python dsp/diagnostics.py。"""
+"""第 7、13、15、16 讲的附加实验。运行 python dsp/diagnostics.py。"""
 from pathlib import Path
 import os
 from tempfile import TemporaryDirectory
@@ -133,6 +133,71 @@ def aec():
         wavfile.write(ROOT/(name+".wav"),FS,np.round(y*32767).astype("<i2"))
 
 
+def vad_boundaries(level, high, low, off, duration_ms):
+    """在 16 kHz 示例上记录合并前的候选区间，时间单位为毫秒。"""
+    start = None
+    count = 0
+    spans = []
+    for i in range(20, len(level)):  # 起点在 200 ms 之前的帧不参与判决
+        end = 10*i + 25
+        if start is None:
+            count = count+1 if level[i] > high else 0
+            if count == 3:
+                start = end-150
+                count = 0
+        else:
+            count = count+1 if level[i] < low else 0
+            if count == off:
+                spans.append((start, end))
+                start, count = None, 0
+    if start is not None:
+        spans.append((start, duration_ms))
+    return spans
+
+
+def vad():
+    fs, x = wavfile.read(ROOT/"noisy.wav")
+    assert fs == FS
+    frames = np.lib.stride_tricks.sliding_window_view(x/32768., 400)[::160]
+    level = 10*np.log10(np.maximum(1e-10, np.mean(frames**2, axis=1)))
+    # [0, 200) ms 可以容纳 18 个完整帧。第 18、19 帧跨过分界。
+    background = np.median(level[:18])
+    high, low = background + 2, background + 1
+    duration = len(x)//16
+    assert not vad_boundaries(level, background+6, background+3, 20, duration)
+    assert np.count_nonzero(level[20:] > high) == 110
+    slow = vad_boundaries(level, high, low, 20, duration)
+    fast = vad_boundaries(level, high, low, 10, duration)
+    assert slow == [(115, 985), (915, 1800)]
+    assert fast == [(115, 885), (915, 1705)]
+    fig, (top, zoom) = plt.subplots(2, 1, figsize=(9.5, 5.6), layout="constrained")
+    top.set_title("同一段加噪录音，先找出两处高于门限的区域", loc="left")
+    top.axvspan(0, 200, color=LIGHT)
+    top.axvspan(750, 1100, color="#fbecdd")
+    top.plot(10*np.arange(len(level))+12.5, level, color=DARK, lw=1.6)
+    top.axhline(high, color=GREEN, ls="--", label="开门线   B + 2 dB")
+    top.axhline(low, color=RED, ls=":", lw=2, label="关门线   B + 1 dB")
+    top.set(xlim=(0, duration), ylim=(-23, -15.3), ylabel="帧电平 / dBFS", xticks=np.arange(0,1801,200))
+    top.text(100, -16.45, "估噪", ha="center")
+    top.text(925, -18.5, "下图放大", ha="center", color=RED)
+    top.legend(loc="upper right", ncol=2)
+    zoom.set_title("放大停顿处，比较两次开门得到的区间", loc="left")
+    zoom.set(xlim=(750, 1100), ylim=(-.6, 4.1), xlabel="时间 / ms", yticks=[2.8, .6],
+             yticklabels=["20 帧关门", "10 帧关门"])
+    zoom.set_axisbelow(True)
+    zoom.grid(axis="x", color=LIGHT)
+    for y, spans in ((2.8, slow), (.6, fast)):
+        a, b = spans[0][1], spans[1][0]
+        zoom.barh(y+.29, a-750, left=750, height=.48, color=GREEN)
+        zoom.barh(y-.29, 1100-b, left=b, height=.48, color=BLUE)
+        zoom.text(a-5, y+.29, f"第一段到 {a}", ha="right", va="center", color="white")
+        zoom.text(b+5, y-.29, f"第二段从 {b} 开始", ha="left", va="center", color="white")
+        zoom.vlines([a,b], y-.56, y+.87, color=RED, ls="--")
+        zoom.annotate("", xy=(a, y+.76), xytext=(b, y+.76), arrowprops=dict(arrowstyle="<->", color=RED))
+        zoom.text(max(a,b)+5, y+.76, ("重叠" if a>b else "间隔")+f" {abs(a-b)} ms", va="center", color=RED)
+    save(fig, "vad-intervals")
+
+
 def framing():
     fig,ax=plt.subplots(figsize=(9.8,4.3))
     ax.set(xlim=(-110,1090),ylim=(-.4,5.3))
@@ -160,5 +225,6 @@ def framing():
 
 if __name__=="__main__":
     psd()
+    vad()
     aec()
     framing()

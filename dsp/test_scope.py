@@ -79,6 +79,80 @@ def check_spectrum(tab, clean, fs, ms):
     assert f"{nfft} 点 FFT" in tab.inner_text("#params")
 
 
+def check_vad(tab):
+    """Check both demonstration tracks, frame timing and segment boundaries."""
+    def set_slider(key, value):
+        tab.locator("#"+key).evaluate(
+            "(input,v)=>{input.value=v;input.dispatchEvent(new Event('input'))}", value)
+
+    tab.click("#vad > summary")
+    tab.wait_for_selector("#vadSource:not(:empty)")
+    assert tab.inner_text("#vadBase") == "−100.00 dBFS"
+    assert tab.inner_text("#vadIntervals") == "[0.095, 1.800) s"
+    assert "末尾未确认关门" in tab.inner_text("#vadAdvice")
+    assert tab.evaluate("vadData.tests[0].start") == 3200
+    assert "超过开门线 122 帧" in tab.inner_text("#vadFrames")
+    before = tab.evaluate("[fs,step,data.title,analyze.n,x[8000],el('channel').value]")
+    tab.click('[data-vad="noisy"]')
+    assert tab.evaluate("[fs,step,data.title,analyze.n,x[8000],el('channel').value]") == before
+    with wave.open(str(HERE / 'noisy.wav')) as wav:
+        samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2") / 32768
+    clean_frames = np.lib.stride_tricks.sliding_window_view(samples,400)[::160]
+    expected = 10*np.log10(np.mean(clean_frames**2, axis=1))
+    np.testing.assert_allclose(tab.evaluate('vadData.frames.map(f=>f.level)'), expected, atol=1e-10)
+    assert math.isclose(tab.evaluate('vadData.background'), np.median(expected[:18]))
+    assert (tab.inner_text("#vadBase"),tab.inner_text("#vadMax"),
+            tab.inner_text("#vadHigh"),tab.inner_text("#vadLow")) == (
+                "−21.85 dBFS", "−17.06 dBFS", "−15.85 dBFS", "−18.85 dBFS")
+    assert "178 帧 · 估噪 18 帧 · 判决 158 帧 · 超过开门线 0 帧" in tab.inner_text("#vadFrames")
+    assert "漏掉" in tab.inner_text("#vadAdvice")
+    assert tab.inner_text("#vadIntervals") == ""
+    tab.click('#vadLower')
+    assert tab.inner_text("#vadIntervals").split(" s")[:2] == [
+        "[0.115, 0.885)", "\u3000[0.915, 1.705)"]
+    assert "超过开门线 110 帧" in tab.inner_text("#vadFrames")
+    for width in (320, 375, 768, 1280):
+        tab.set_viewport_size({"width": width, "height": 860})
+        assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    tab.click('[data-vad="clean"]')
+    assert tab.inner_text("#vadCount") == "开门 2 次 · 保留 1 段"
+    assert tab.inner_text("#vadIntervals") == "[0.095, 1.715) s"
+    set_slider("preRoll", 0)
+    assert tab.inner_text("#vadIntervals") == "[0.245, 0.915) s\u3000[1.025, 1.715) s"
+    set_slider("minOn", 1)
+    assert tab.inner_text("#vadIntervals").startswith("[0.225,")
+    set_slider("preRoll", 300)
+    assert tab.inner_text("#vadIntervals").startswith("[0.000,")
+    set_slider("minOff", 20)
+    assert tab.inner_text("#vadIntervals") == "[0.000, 1.800) s"
+    set_slider("closeDb", 9)
+    assert tab.input_value('#openDb') == '10'
+    set_slider("openDb", 1)
+    assert tab.input_value('#closeDb') == '0'
+    tab.click('#vadReset')
+    assert tab.inner_text("#vadIntervals") == "[0.095, 1.800) s"
+    # A frame exactly on either threshold breaks the current confirmation count.
+    ranges = tab.evaluate("""()=>{
+      const levels=[7,7,6,7,7,7,2,3,2,2,7,7,7,2];
+      return gate({rate:1000,background:-30,size:360,
+        tests:levels.map((v,i)=>({level:-30+v,end:225+i*10}))},
+        {openDb:6,closeDb:3,minOn:3,minOff:2,preRoll:0}).ranges
+    }""")
+    assert ranges == [[275,315],[345,360]]
+    for n, expected in ((1500,'不足 200 ms'),(1740,'不足一个完整'),(2400,'数字零')):
+        load(tab, f"零电平{n}.wav", make_wav(np.zeros(n), 8000, 16))
+        assert expected in tab.inner_text("#vadAdvice")
+        assert f"零电平{n}.wav" in tab.inner_text("#vadSource")
+        assert tab.inner_text("#vadIntervals") == ""
+    tab.click('[data-vad="noisy"]')
+    assert "加噪" in tab.inner_text("#vadSource")
+    assert "零电平2400.wav" in tab.inner_text("#filename")
+    tab.click('[data-vad="current"]')
+    assert "数字零" in tab.inner_text("#vadAdvice")
+    tab.click('#demo')
+    wait_ready(tab)
+
+
 def test_scope():
     errors, requests = [], []
     with sync_playwright() as api:
@@ -152,6 +226,7 @@ def test_scope():
             document.getElementById('overview').style.display='';
             drawOverview();
         }""")
+        check_vad(tab)
 
         # Playback controls should advance the selected frame and respond to stop.
         tab.click("#begin")
@@ -188,9 +263,12 @@ def test_scope():
             if channel == "mix":
                 assert tab.inner_text("#pitch") == "—"
                 assert tab.inner_text("#level") == "−∞ dBFS"
+                assert "反相抵消" in tab.inner_text("#vadAdvice")
+                assert "左右均值" in tab.inner_text("#vadSource")
             else:
                 assert tab.inner_text("#pitch") == "250.0 Hz"
                 assert math.isclose(tab.evaluate("x[0]"), .5 if channel == "0" else -.5)
+                assert "反相抵消" not in tab.inner_text("#vadAdvice")
         noise = np.random.default_rng(206).normal(0, .10, fs)
         load(tab, "噪声.wav", make_wav(noise, fs, 16))
         assert "没有足够稳定的周期" in tab.inner_text("#diagnosis")
@@ -219,4 +297,4 @@ def test_scope():
 
 if __name__ == "__main__":
     test_scope()
-    print("Scope OK: offline, 4 viewport sizes, FFT, autocorrelation, WAV, playback and error recovery.")
+    print("Scope OK: offline, 4 viewport sizes, FFT, autocorrelation, WAV, VAD, playback and error recovery.")
