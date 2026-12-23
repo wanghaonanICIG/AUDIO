@@ -77,9 +77,9 @@ def render():
 def check(tab):
     errors=[]
     tab.on("pageerror",lambda e: errors.append(str(e)))
-    assert tab.evaluate("Array.from(document.images).every(i=>i.naturalWidth>0)")
+    assert tab.evaluate("Array.from(document.querySelectorAll('article img')).every(i=>i.naturalWidth>0)")
     assert tab.locator('article .anchor').count()==18
-    assert tab.locator("img").count()>=22
+    assert tab.locator("article img").count()==22
     assert tab.locator("button[data-open]").count()==len(LABS)
     assert tab.locator("a.lab").count()==2
     assert tab.evaluate("""[...document.querySelectorAll('a[href^="#"]')].every(a=>
@@ -87,11 +87,18 @@ def check(tab):
     for width in (360,768,1280):
         tab.set_viewport_size({"width":width,"height":850})
         assert tab.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
+        tab.locator("article img").first.click()
+        assert tab.locator("#zoom").is_visible()
+        tab.click("#fit")
+        assert tab.locator("#enlarged").evaluate("e=>e.clientWidth>e.parentNode.clientWidth")
+        tab.keyboard.press("Escape")
+        assert not tab.locator("#zoom").is_visible()
         if width<=768:
             tab.click("#menu")
             tab.click('aside a[href="#s10"]')
             assert not tab.locator("aside").is_visible()
         if width==360:
+            assert tab.evaluate("Array.from(document.querySelectorAll('article .scroll')).every(e=>e.scrollWidth<=e.clientWidth+1)")
             assert tab.evaluate("document.getElementById('s10').getBoundingClientRect().top<20")
         if width==768:
             continue

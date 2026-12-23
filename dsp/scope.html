@@ -476,7 +476,8 @@ function spectrogram(){
 
 // Avoid dropping short events or thin harmonics when several cells share a pixel.
 function drawHeatmap(ctx,left,top,span,depth){
-  if(!spectrogramLevels)return;
+  // The host dialog can close while the last asynchronous plot is pending.
+  if(!spectrogramLevels || span<=0 || depth<=0)return;
   const {levels,width,height}=spectrogramLevels;
   const ratio=ctx.getTransform().a;
   const w=cache.width=Math.min(width,Math.floor(span*ratio));

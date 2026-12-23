@@ -145,6 +145,14 @@ def test_scope():
             tab.click('[data-second="0.5"]')
             assert tab.inner_text("#peak") == "812.5 Hz"
 
+        # Hiding the dialog can leave a redraw pending at zero layout width.
+        tab.evaluate("""() => {
+            document.getElementById('overview').style.display='none';
+            drawOverview();
+            document.getElementById('overview').style.display='';
+            drawOverview();
+        }""")
+
         # Playback controls should advance the selected frame and respond to stop.
         tab.click("#begin")
         wait_for(tab, "source && step>1 && audioCtx.state==='running'")

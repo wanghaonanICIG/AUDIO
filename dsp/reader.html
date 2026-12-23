@@ -47,6 +47,41 @@ iframe{width:100%;height:calc(100% - 54px);border:none;display:block}
 body:has(dialog[open]){overflow:hidden}
 @media(max-width:1050px){aside{display:none;width:min(315px,92vw);padding-bottom:80px}aside.open{display:block}#menu{display:block}main{margin:0}article{padding:40px 5vw 80px}}
 @media(max-width:560px){.player{width:100%}body{font-size:16px}ol,ul{padding-left:1.35em}pre,blockquote,details{padding:14px}dialog{max-width:100vw;width:100vw;height:100dvh;max-height:100dvh;border-radius:0}}
+@media screen{
+  article img{cursor:zoom-in}
+  .anchor:target+h2{border-color:var(--clay)}
+  .player{vertical-align:top}
+  .scroll:focus-visible,p:has(math[display=block]):focus-visible{outline:2px solid var(--teal)}
+  #zoom{color:var(--navy);padding:0}
+  #zoom:open{display:flex;flex-direction:column}
+  #zoom header{height:auto;flex-wrap:wrap;gap:8px}
+  #zoom .viewport{overflow:auto;flex:auto;overscroll-behavior:contain;background:#f3f6f7}
+  #zoom img{margin:0 auto;cursor:zoom-in}
+  #zoom p{line-height:1.45;font-size:15px;padding:0 1em}
+  #zoom img.large{width:1450px;cursor:zoom-out}
+  #zoom .tools{display:flex;gap:6px}
+}
+@media screen and (max-width:640px){
+  article{padding-top:30px}
+  article>header{font-size:12px;letter-spacing:.06em}
+  h1{font-size:clamp(22px,6.6vw,33px);text-wrap:pretty}
+  .scroll table{display:block;min-width:0;width:100%;font-size:15px}
+  .scroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .scroll tbody{display:grid;gap:12px;margin:4px 0}
+  .scroll tr{display:block;border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:white}
+  .scroll td{display:block;width:100%;text-align:left!important;padding:.55em .8em}
+  .scroll td:first-child{font-weight:700;background:#e1eeea;color:var(--navy)}
+  .scroll td:not(:first-child):before{content:attr(data-label);display:block;color:var(--teal);font-size:13px;font-weight:600;line-height:1.45}
+  .scroll td:last-child{border:none}
+  .scroll td:not(:first-child) math{max-width:100%}
+  .scroll tr:first-child td .lab,a.lab{margin:0 .2em .25em 0}
+  .player{display:block;width:100%;padding:8px 0}
+  p:has(.player){margin-right:0}
+  #menu{font-size:14px;padding:8px 12px}
+  #zoom header{font-size:14px}
+  #zoom button{font-size:14px}
+  #zoom img.large{width:1000px}
+}
 @media print{
   body{font-size:10.5pt;line-height:1.53;background:white}
   main,article{padding:0;margin:0;max-width:none}
@@ -88,14 +123,43 @@ body:has(dialog[open]){overflow:hidden}
 </style>
 <button id="menu" aria-controls="nav" aria-expanded="false">目录</button>
 <aside id="nav"><a class="brand" href="#top">AUDIO　/　信号与系统</a>__INDEX__</aside>
-<main id="top"><article><header>信号实验室　 /　 SPEECH DSP　 ·　 17 讲</header>
+<main id="top"><article><header>AUDIO　/　SPEECH DSP　·　17 讲</header>
 __ARTICLE__
 </article></main>
 <dialog id="experiment" aria-labelledby="labTitle"><header><b id="labTitle"></b><button id="close">返回正文</button></header></dialog>
+<dialog id="zoom" aria-labelledby="zoom-title">
+<header><b id="zoom-title">图解</b><div class="tools">
+<button id="fit" type="button" aria-pressed="false">放大查看</button>
+<button id="exit" type="button">返回正文</button></div></header>
+<div class="viewport"><img id="enlarged" alt=""></div><p id="caption"></p></dialog>
 <script>
 const nav=document.querySelector("aside"),menu=document.getElementById("menu");
 const dialog=document.getElementById("experiment"),labs=__LABS__;
 let url=null;
+document.querySelectorAll('table').forEach(table=>{
+ const fields=Array.from(table.querySelectorAll('thead th'),h=>h.textContent);
+ table.querySelectorAll('tbody tr').forEach(row=>Array.from(row.cells,(td,i)=>td.dataset.label=fields[i]));
+});
+document.querySelectorAll('article p:has(math[display=block]), article pre').forEach(p=>p.tabIndex=0);
+const zoom=document.getElementById('zoom'),picture=document.getElementById('enlarged'),fit=document.getElementById('fit');
+function zoomTo(big){
+ picture.classList.toggle('large',big);
+ fit.setAttribute('aria-pressed',String(big));
+ fit.textContent=big?'适合宽度':'放大查看';
+}
+fit.onclick=picture.onclick=()=>zoomTo(!picture.classList.contains('large'));
+document.getElementById('exit').onclick=()=>zoom.close();
+document.querySelectorAll('article img').forEach((img,i)=>{
+ img.tabIndex=0;img.setAttribute('role','button');
+ img.setAttribute('aria-label','放大图解：'+img.alt);
+ img.onclick=()=>{
+  picture.src=img.src;picture.alt=img.alt;
+  document.getElementById('caption').textContent=img.alt;
+  document.getElementById('zoom-title').textContent='图解 '+(i+1);
+  zoomTo(false);zoom.showModal();picture.parentElement.scrollTo(0,0);
+ };
+ img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click()}};
+});
 function toggle(open){
   nav.classList.toggle("open",open);
   menu.setAttribute("aria-expanded",String(open));
