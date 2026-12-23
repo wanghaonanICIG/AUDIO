@@ -1,0 +1,837 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>信号与系统图解实验室</title>
+<style>
+:root{
+  --ink:#153448;--sub:#506a76;--muted:#637982;--line:#d9e5e7;
+  --accent:#006d63;--mint:#def4ed;--orange:#ba481c;--blue:#345ca1;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f6;color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+h1,h2,h3,p{margin:0}
+a{color:var(--accent);text-underline-offset:4px}
+button,input,select{font:inherit;color:inherit}
+button,select,summary,a{cursor:pointer}
+:focus-visible{outline:3px solid #edaf54;outline-offset:3px}
+button,select,input[type=text]{background:white;border:1px solid #bdcfd4;border-radius:9px;font-size:14px;padding:8px 13px;min-height:42px}
+button:hover:not(:disabled),select:hover,input[type=text]:hover{border-color:var(--accent);box-shadow:0 2px 4px #1634480b}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{cursor:default;opacity:.42}
+button.primary{background:var(--accent);border-color:var(--accent);color:white}
+button[aria-pressed=true]{background:var(--mint);border-color:var(--accent);color:var(--accent);font-weight:650}
+.wrap{width:min(1180px,94vw);margin:auto}
+header{background:#112f42;color:#f3fbfc}
+.brand{min-height:82px;padding:18px 0;display:flex;align-items:center;justify-content:space-between;gap:18px}
+.brand h1{font-weight:700;font-size:22px;letter-spacing:.02em;display:flex;gap:14px;align-items:center}
+.brand svg{width:50px;height:42px}
+.mark{font:12px/1.6 var(--mono);letter-spacing:.12em;color:#a6dcd0}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #3b5564}
+nav a{font-size:16px;font-weight:550;padding:15px 5px 13px;display:flex;align-items:center;justify-content:center;gap:14px;color:#d3e4ed;text-decoration:none;border-bottom:3px solid transparent}
+nav a:hover{background:#ffffff07}
+nav a[aria-current]{color:white;background:#22475a;border-color:#7ee3c1}
+nav a span{font:14px var(--mono);color:#95cbbf}
+nav a[aria-current] span{color:#92ffdf}
+main{padding:27px 0 0}
+.heading{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:21px}
+.eyebrow{font-size:13px;letter-spacing:.09em;font-weight:650;color:var(--accent)}
+h2{font-size:clamp(23px,2.6vw,33px);letter-spacing:-.025em;line-height:1.45;margin:5px 0}
+.heading p:last-child{color:var(--sub)}
+.reset{display:flex;align-items:center;gap:7px;align-self:flex-start;flex-shrink:0;background:none}
+.reset svg{width:16px;height:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 318px;align-items:start;gap:20px}
+.card{background:white;border:1px solid var(--line);border-radius:17px;box-shadow:0 5px 18px #0a383d04;overflow:hidden;min-width:0}
+.visual{padding:20px 24px 21px}
+.legend,.row,.metric,.foot,.inputs,.tabs{display:flex;align-items:center;gap:10px}
+.legend{font-size:13px;gap:8px 22px;color:var(--sub);flex-wrap:wrap;margin:0 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{height:3px;width:17px;background:currentColor;display:inline-block;border-radius:4px}
+.legend .dot{width:8px;height:8px;border-radius:50%}
+.legend .ghost{background:none;border-top:2px dashed currentColor}
+.legend .swatch{background:var(--mint);height:12px;border:1px solid #c6e2dc}
+.green{color:var(--accent)}.orange{color:var(--orange)}.blue{color:var(--blue)}
+.plot{width:100%;display:block;overflow:visible}
+.plot text{font-family:inherit;fill:var(--ink);font-size:12px;font-variant-numeric:tabular-nums}
+.plot .minor{fill:var(--sub);font-size:11px}
+.plot .axis{fill:var(--ink);font-weight:650;font-size:13px}
+.plot .flag{fill:var(--orange);font-weight:700}
+.plot .focus{fill:var(--accent);font-weight:700}
+.plot .value{font:600 12px var(--mono)}
+.plot .white{fill:white}
+.metric{justify-content:space-between;align-items:stretch;background:#f1f7f7;border-radius:12px;gap:0;padding:14px 0}
+.metric>div{flex:1 1 0;text-align:center;padding:1px 7px;min-width:0}
+.metric>div+div{border-left:1px solid #cfe3e1}
+.metric small{display:block;font-size:13px;line-height:1.4;margin-bottom:6px;color:var(--sub)}
+.metric b{display:block;font:600 clamp(16px,2vw,22px)/1.25 var(--mono);color:var(--accent);overflow-wrap:anywhere}
+.metric b.words{font-family:inherit;font-size:19px}
+.metric b.orange{color:var(--orange)}
+.metric span{font-size:13px;margin-left:4px}
+.formula{background:#f1f7f7;border-radius:12px;padding:14px 18px;margin-top:4px;line-height:1.7;overflow-wrap:anywhere}
+.formula b{color:var(--accent)}
+.math{font-family:var(--mono);font-size:.95em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;letter-spacing:-.02em}
+.note{font-size:14px;color:var(--sub);margin-top:13px}
+aside{padding:21px}
+aside h3{font-size:17px;margin-bottom:17px}
+.inputs{justify-content:space-between;gap:12px;flex-wrap:wrap}
+label,.inputs,.field{font-size:14px;font-weight:600}
+input[type=text],select{display:block;width:100%;min-width:0;margin:6px 0 9px;font-weight:400}
+input[type=text]{font-family:var(--mono);font-size:16px}
+input[aria-invalid=true]{border-color:var(--orange);background:#fff4ed}
+input[type=range]{width:100%;accent-color:var(--accent);margin:4px 0;cursor:pointer;min-height:29px}
+output{color:var(--accent);font:600 15px var(--mono)}
+.row>*{flex:1 1 auto}
+.line{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+.switches{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 12px}
+.switches button{flex:1 1 auto;min-height:38px;padding:6px 8px;font-size:14px}
+.compact{font-size:13px;color:var(--sub);line-height:1.55}
+.feedback{margin-top:16px;padding:15px 16px;background:#fff4eb;border-radius:10px;font-size:14px;color:#733b20}
+.feedback b{display:block;font-size:13px;letter-spacing:.05em;margin-bottom:4px;color:#983e1b}
+[role=alert]{font-size:14px;color:var(--orange);margin:8px 0 0}
+[role=alert]:empty{display:none}
+details{margin-top:16px;border:1px solid var(--line);border-radius:13px;background:#fff}
+summary{padding:14px 19px;color:var(--accent);font-weight:600}
+details p{margin:0 20px 17px;color:var(--sub)}
+details p b{color:var(--ink)}
+.foot{justify-content:space-between;margin:18px 0 32px;font-size:14px;color:var(--sub)}
+.foot a{font-weight:600;flex-shrink:0}
+#stepControl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;margin:12px 0}
+#stepControl .inputs{line-height:1.2}
+#stepControl input{display:block;margin:0}
+@media(max-width:420px){
+  #stepControl{gap:9px}
+  #stepControl button{padding:7px 10px}
+  #stepControl label,#stepControl output{font-size:13px}
+}
+#eqConv{display:block;color:var(--sub);margin:2px 0}
+#matrix{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:7px 17px;padding-top:12px;margin-top:15px;border-top:1px solid var(--line);font-size:14px}
+#matrix b{font-weight:550;color:var(--sub)}
+#matrix span:nth-child(4){color:var(--orange)}
+#poleGraph{touch-action:pan-y}
+#aliasStatus{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+#aliasStatus:not(:empty){margin-top:8px}
+#aliasStatus.busy{color:var(--accent)}
+.audio{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.audio button{padding:8px}
+.audio .stop{grid-column:1/-1}
+.audio + p{margin-top:9px}
+#specHint{font-size:14px;margin-top:9px;color:var(--sub)}
+[hidden]{display:none!important}
+@media(max-width:920px){
+  .grid{grid-template-columns:minmax(0,1fr) 288px;gap:13px}
+  .visual,aside{padding:16px}
+  .metric b.words{font-size:17px}
+  nav a{gap:9px}
+}
+@media(max-width:760px){
+  .grid{grid-template-columns:1fr}
+  .mark{display:none}
+  .brand{min-height:66px;padding:12px 0}
+  .brand h1{font-size:19px;gap:9px}
+  .brand svg{width:40px;height:36px}
+  nav a{flex-direction:column;font-size:14px;gap:1px;padding:9px 3px}
+  nav a span{font-size:12px}
+  main{padding:18px 0 0}
+  .heading{position:relative;margin-bottom:14px}
+  .heading p:last-child{font-size:14px}
+  .eyebrow{font-size:12px;min-height:26px;display:flex;align-items:center}
+  .reset{position:absolute;right:0;top:-6px;font-size:13px;padding:5px 9px;min-height:33px}
+  .metric b.words{font-size:16px}
+  .metric span{font-size:12px;margin-left:2px}
+  .note{font-size:13px}
+  .visual{padding:15px}
+  .legend{gap:6px 12px}
+  .legend i{width:12px}
+  .foot{font-size:13px}
+  .feedback{margin-top:12px}
+  #poleGraph{touch-action:manipulation}
+}
+@media(max-width:430px){
+  .visual{padding:13px 11px 14px}
+  .formula{padding:10px 12px;font-size:15px}
+  .metric small{font-size:12px}
+  .metric b{font-size:15px}
+  .metric b.words{font-size:15px}
+  .metric{padding:10px 0}
+  .metric>div{padding:0 3px}
+  .legend{font-size:12px}
+  .legend span{gap:4px}
+  #matrix{font-size:13px;gap:5px 9px}
+  summary{font-size:15px;padding:12px}
+  details p{font-size:14px;margin:0 13px 13px}
+  .foot span{max-width:50%}
+}
+@media(max-width:350px){
+  nav a{font-size:13px}
+  .metric b,.metric b.words{font-size:14px}
+  .metric small{font-size:11px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <h1><svg viewBox="0 0 54 44" aria-hidden="true"><g fill="none" stroke="#83e3c2" stroke-width="3.5" stroke-linecap="round">
+      <path d="M4 19v6M12 12v20M20 3v38M28 14v16M36 9v26M44 16v12M52 20v4"/></g></svg>信号与系统图解实验室</h1>
+      <span class="mark">AUDIO　/　SIGNALS &amp; SYSTEMS</span>
+    </div>
+    <nav aria-label="切换实验">
+      <a href="#convolution"><span>01</span>离散卷积</a>
+      <a href="#poles"><span>02</span>极点与稳定</a>
+      <a href="#alias"><span>03</span>采样与混叠</a>
+      <a href="#spectrum"><span>04</span>窗与频谱</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="heading">
+    <div><p id="topic" class="eyebrow"></p><h2 id="question"></h2><p id="goal"></p></div>
+    <button class="reset" id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 1 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1"/></svg>重置</button>
+  </div>
+
+  <section data-lab="convolution" aria-label="离散卷积">
+    <div class="grid">
+      <div class="card visual">
+        <div class="legend">
+          <span><i class="green"></i>输入 x</span>
+          <span><i class="orange"></i>翻转平移后的 h</span>
+          <span><i class="blue"></i>乘积</span>
+          <span><i class="swatch"></i>重合区</span>
+        </div>
+        <svg id="convGraph" class="plot" role="img" aria-label="输入、翻转平移的冲激响应、逐点乘积和卷积输出"></svg>
+        <div id="stepControl">
+          <button id="prev">上一步</button>
+          <div>
+            <div class="inputs"><label for="convStep">平移 n</label><output id="stepRead" for="convStep"></output></div>
+            <input id="convStep" type="range" min="0" step="1">
+          </div>
+          <button id="next" class="primary">下一步</button>
+        </div>
+        <div class="formula" aria-live="polite">
+          <b id="sumConv"></b>
+          <span class="math" id="eqConv"></span>
+          <span id="resultConv" class="math"></span>
+        </div>
+        <div id="matrix">
+          <b>原始 h[k]</b><span class="math" id="hForward"></span>
+          <b>翻转 h[−k]</b><span class="math" id="hReverse"></span>
+        </div>
+        <p class="note">固定 n，沿相同的 k 逐列相乘，再把乘积相加。底行的橙点就是当前输出。各行高度独立缩放，数字请以标注和算式为准。</p>
+      </div>
+      <aside class="card">
+        <h3>设置序列</h3>
+        <div class="switches" id="convCases" role="group" aria-label="选择序列">
+          <button data-case="echo">短回声</button>
+          <button data-case="diff">差分</button>
+          <button data-case="avg">取平均</button>
+        </div>
+        <form id="seqForm">
+          <label for="seqX">输入 x[k]</label><input id="seqX" type="text" autocomplete="off" maxlength="70">
+          <label for="seqH">冲激响应 h[k]</label><input id="seqH" type="text" autocomplete="off" maxlength="70">
+          <p class="compact">每行 1–6 个数，从第 0 点起。用空格或逗号分隔，范围 −9 到 9，最多两位小数。</p>
+          <p role="alert" id="seqError"></p>
+          <div class="row" style="margin-top:10px"><button type="submit">应用输入</button></div>
+        </form>
+        <div class="feedback"><b>试一试</b><p id="seqHint"></p></div>
+      </aside>
+    </div>
+    <details><summary>为什么最后一个点也要算进去？</summary>
+      <p>若两列数据的长度为 L 和 M，最晚的输入位于 L−1，它激起的最后一点响应再晚 M−1 拍。输出下标从 0 到 L+M−2，总计 <b>L+M−1</b> 点，首尾为零也保留。图中空位按 0 处理。</p>
+    </details>
+  </section>
+
+  <section data-lab="poles" aria-label="极点与稳定" hidden>
+    <div class="grid">
+      <div class="card visual">
+        <div class="legend">
+          <span><b class="orange">×</b>极点</span>
+          <span><i class="ghost green"></i>单位圆</span>
+          <span><i class="blue"></i>冲激响应</span>
+          <span><i class="ghost orange"></i>衰减或增长边界</span>
+        </div>
+        <svg id="poleGraph" class="plot" role="img" aria-label="在复平面上点击可改变极点，图中同时显示前33个冲激响应值"></svg>
+        <div class="metric" aria-live="polite">
+          <div><small>因果系统</small><b id="stable" class="words"></b></div>
+          <div><small>第 8 点 h[8]</small><b id="poleEight"></b></div>
+          <div><small>边界 r³²</small><b id="poleEnd"></b></div>
+        </div>
+        <p class="note" id="poleTell"></p>
+      </div>
+      <aside class="card">
+        <h3>移动极点</h3>
+        <div class="switches" id="poleCases" role="group" aria-label="极点预设">
+          <button data-case="decay">衰减</button><button data-case="ring">振铃</button>
+          <button data-case="edge">圆上</button><button data-case="grow">增长</button>
+        </div>
+        <div class="inputs"><label for="radius">半径 r</label><output id="rRead" for="radius"></output></div>
+        <input id="radius" type="range" min="0.10" max="1.12" step="0.01">
+        <div class="inputs"><label for="theta">角度 θ</label><output id="thetaRead" for="theta"></output></div>
+        <input id="theta" type="range" min="0" max="180" step="5">
+        <p class="compact">也可以点复平面。半径取到百分位，角度取到最接近的 5°。</p>
+        <div class="line">
+          <b>本例的响应</b>
+          <div class="math">h[n] = r<sup>n</sup> cos(nθ)，n ≥ 0</div>
+          <p class="compact" id="poleType"></p>
+        </div>
+        <div class="feedback"><b>试一试</b>固定角度为 0°，把 r 从 0.9 推到 1，再到 1.05。哪一次开始不再衰减？</div>
+      </aside>
+    </div>
+    <details><summary>r 等于 1 时，冲激响应有界，为什么系统仍然不稳定？</summary>
+      <p>有界输入有界输出（BIBO）要求<b>任何</b>有限幅度输入都产生有限幅度输出。当 r = 1、θ = 0°，系统会把输入逐项累加。输入恒为 1，输出就是 1、2、3……，没有上界。</p>
+      <p>本例只考虑因果有理系统，负时刻的响应取 0。复极点为 r e<sup>±jθ</sup>。传递函数为 <span class="math">(1 − r cos θ z⁻¹) / (1 − 2r cos θ z⁻¹ + r² z⁻²)</span>。θ 为 0° 或 180° 时约去一个因子，只剩一个实极点。图只画前 33 点，稳定性由约分后的全部极点判断。</p>
+    </details>
+  </section>
+
+  <section data-lab="alias" aria-label="采样与混叠" hidden>
+    <div class="grid">
+      <div class="card visual">
+        <div class="legend">
+          <span><i class="orange"></i>原始余弦</span><span><i class="green"></i>低频等效余弦</span><span><i class="dot"></i>采样值</span>
+        </div>
+        <svg id="aliasGraph" class="plot" role="img" aria-label="原始与等效信号在采样点重合，频率折返曲线展示可观测频率"></svg>
+        <div class="metric" aria-live="polite">
+          <div><small>输入频率</small><b id="inputHz"></b></div>
+          <div><small>采样率的一半</small><b id="nyqHz"></b></div>
+          <div><small>观测频率</small><b id="observedHz"></b></div>
+        </div>
+        <p id="aliasTell" class="note"></p>
+      </div>
+      <aside class="card">
+        <h3>改变采样速度</h3>
+        <label for="rate">采样率 fₛ</label>
+        <select id="rate">
+          <option value="4000">4 kHz · 每秒 4,000 点</option><option value="8000">8 kHz · 每秒 8,000 点</option>
+          <option value="12000">12 kHz · 每秒 12,000 点</option><option value="16000">16 kHz · 每秒 16,000 点</option>
+        </select>
+        <div class="inputs"><label for="tone">输入频率 f</label><output id="toneRead" for="tone"></output></div>
+        <input type="range" id="tone" min="100" max="8000" step="50">
+        <div class="line">
+          <div class="audio">
+            <button id="listenRaw">▶ 原音</button><button class="primary" id="listenAlias">▶ 观测音</button>
+            <button class="stop" id="stop" disabled>停止播放</button>
+          </div>
+          <p class="compact">请先调低音量。每次播放约 1 秒，由设备按标注频率合成。高频可能听不清，避免调高音量。</p>
+          <p id="aliasStatus" role="status"></p>
+        </div>
+        <div class="feedback"><b>试一试</b>保留 7 kHz 原音。将采样率从 8 kHz 提到 16 kHz，听听观测音怎样变化。</div>
+      </aside>
+    </div>
+    <details><summary>为什么只看黑点，判断不了原来的音高？</summary>
+      <p>本例只用零初相的余弦。f 与 f 加减任意整数倍采样率，在采样时刻相位只差整数圈。再利用余弦的偶对称性，观测频率等于 <b>f 到最近采样率整数倍的距离</b>。输入频率低于采样率的一半时，两条线完全重叠。</p>
+      <p>这里故意省略了抗混叠滤波。实际降采样前，先用低通滤波把新采样率一半及以上的成分压低，并为滤波器留出过渡带。</p>
+    </details>
+  </section>
+
+  <section data-lab="spectrum" aria-label="分析窗与频谱" hidden>
+    <div class="grid">
+      <div class="card visual">
+        <div class="legend">
+          <span><i class="green"></i>加窗信号的连续频谱</span>
+          <span><i class="dot blue"></i>DFT 格点</span><span><i class="ghost orange"></i>真实音调位置</span>
+        </div>
+        <svg id="specGraph" class="plot" role="img" aria-label="观察窗的时间范围和频谱，改变窗长和补零倍数观察频率峰变化"></svg>
+        <div class="metric" aria-live="polite">
+          <div><small>有效采样点 L</small><b id="samples"></b></div>
+          <div><small>DFT 点数 N</small><b id="nfft"></b></div>
+          <div><small>格点间距</small><b id="spacing"></b></div>
+        </div>
+        <p id="specHint"></p>
+        <p class="note">纵轴以图中连续频谱的峰值为 0 dB，低于 −80 dB 截断显示。横轴只放大 200 到 860 Hz 的局部。</p>
+      </div>
+      <aside class="card">
+        <h3>看清两种细节</h3>
+        <div class="field">输入信号 · 采样率 16 kHz</div>
+        <div class="switches" id="toneCases" role="group" aria-label="测试信号">
+          <button data-case="single">530 Hz</button><button data-case="double">500 + 560 Hz</button>
+        </div>
+        <div class="field">分析窗</div>
+        <div class="switches" id="windows" role="group" aria-label="窗类型">
+          <button data-case="rect">矩形窗</button><button data-case="hann">Hann 窗</button>
+        </div>
+        <div class="inputs"><label for="duration">实际窗长</label><output id="durationRead" for="duration"></output></div>
+        <input type="range" id="duration" min="8" max="128" step="1">
+        <label for="padding">末尾补零后的总长度</label>
+        <select id="padding"><option value="1">1 × L　不补零</option><option value="2">2 × L</option>
+          <option value="4">4 × L</option><option value="8">8 × L</option></select>
+        <div class="line">
+          <div class="field">固定 10 Hz 格点间距</div>
+          <div class="switches" id="compare" role="group" aria-label="相同频率间距下比较两种时间窗">
+            <button data-case="short">短窗补零</button><button data-case="long">长窗实测</button>
+          </div>
+          <p class="compact">两项都用双音和 Hann 窗，共 1,600 点。试着在两种设置间来回切换。</p>
+        </div>
+        <div class="feedback"><b>试一试</b>先对单音切换两种窗，比较主峰宽度和远处的小波峰。再试双音，看哪个设置能分开两条谱线。</div>
+      </aside>
+    </div>
+    <details><summary>格点变密和分辨能力提高，区别在哪里？</summary>
+      <p>频率格点间距为 <b>fₛ / N</b>。补零增加 N，蓝点会变密。它们仍落在原来那条绿色频谱曲线上。延长有效窗长会增加实际样本，通常使窗的主瓣变窄，因而更容易分开相邻音调。</p>
+      <p>这里的实信号为零初相正弦，双音等幅。矩形窗的首个零点到中心的距离约为 fₛ / L，周期 Hann 窗约为 2fₛ / L。这是窗本身的特性。能否看到两个峰，还受幅度比、相位和噪声影响。</p>
+    </details>
+  </section>
+
+  <div class="foot"><span>本地计算 · 无需联网或上传音频</span><a id="nextLab" href="#poles"></a></div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const TAU = Math.PI*2;
+const clamp = (v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const fmt = (v,d=4)=>String(+v.toFixed(d));
+const C = {ink:"#153448",sub:"#506a76",grid:"#dce7ea",green:"#007467",blue:"#345ca1",red:"#ba481c",tint:"#e2f6ef"};
+const labs = {
+  convolution:["README 03　/　时域","回声怎样叠到原声上？","先把 h 翻转，再向右移 n 格。点“下一步”，看哪几拍会相遇。"],
+  poles:["README 05　/　Z 变换","一个冲激会响多久？","半径控制消长，角度控制振荡。观察极点穿过单位圆时的变化。"],
+  alias:["README 06　/　采样","为什么 7 kHz 会听成 1 kHz？","先比较两条曲线经过黑点的位置，再沿着下图的折线找出观测频率。"],
+  spectrum:["README 07　/　频域","把零补在末尾，能分开两个音吗？","看绿色曲线的形状，再数蓝色格点。两者会同时变化吗？"]
+};
+function buttons(group,selected) {
+  for (const b of $(group).querySelectorAll("button")) b.setAttribute("aria-pressed",b.dataset.case===selected);
+}
+function choices(group,fn) {
+  for (const b of $(group).querySelectorAll("button")) b.onclick=()=>fn(b.dataset.case);
+}
+function attr(n){return Number(n.toFixed(2))}
+function line(x,y,x2,y2,c=C.grid,w=1,d="") {
+  return `<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${d?'stroke-dasharray="'+d+'"':""}/>`;
+}
+function circle(x,y,r,c,stroke="none",w=1) {
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${stroke}" stroke-width="${w}"/>`;
+}
+function rect(x,y,w,h,c,r=4) {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" rx="${r}"/>`;
+}
+function text(x,y,value,cls="",anchor="middle") {
+  return `<text x="${x}" y="${y}" text-anchor="${anchor}" class="${cls}">${value}</text>`;
+}
+function plot(count,x,y,c,w=2,d="") {
+  let points="";
+  for(let i=0;i<count;i++)points+=attr(x(i))+","+attr(y(i))+" ";
+  return `<polyline points="${points}" stroke="${c}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${d?'stroke-dasharray="'+d+'"':""}/>`;
+}
+function surface(id,h,html,label){
+  const graph=$(id);
+  graph.setAttribute("viewBox",`0 0 ${graph.clientWidth} ${h}`);
+  graph.setAttribute("aria-label",label);
+  graph.innerHTML=html;
+}
+function metric(id,value,unit){ $(id).innerHTML=value+"<span>"+unit+"</span>" }
+
+
+// Exact decimal arithmetic for convolution uses hundredths on input.
+const examples = {
+  echo:[[1,2,1],[1,0,.5],2,"在 n = 2 时，第 0 拍的回声和第 2 拍的原声重合。把 0.5 改成 −0.5，再看这里。"],
+  diff:[[1,2,2,1],[1,-1],2,"差分比较相邻样点。在输入连续两次等于 2 的位置，为什么输出为 0？"],
+  avg:[[0,2,0,2],[.5,.5],1,"相邻两点的平均能抚平起伏。观察最后一个输入样点怎样影响下一拍。"]
+};
+let conv;
+function parseSamples(value){
+  const tokens=value.replaceAll("−","-").trim().replace(/，/g,",").replace(/\s*,\s*/g,",").replace(/\s+/g,",").split(",");
+  if(tokens.length>6 || tokens.some(t=>!/^[-+]?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(t)||Math.abs(Number(t))>9))
+    return null;
+  return tokens.map(Number);
+}
+function productsAt(x,h,n) {
+  const terms=[];
+  for(let k=0;k<x.length;k++){
+    if(n-k<0 || n-k>=h.length) continue;
+    const sizes=Math.round(x[k]*100)*Math.round(h[n-k]*100);
+    terms.push({k,a:x[k],b:h[n-k],v:sizes/10000});
+  }
+  return terms;
+}
+function convolve(x,h) {
+  return Array.from({length:x.length+h.length-1},(_,n)=>
+    Number(fmt(productsAt(x,h,n).reduce((s,t)=>s+t.v,0))));
+}
+function setupConv(x,h,n,preset="") {
+  const y=convolve(x,h);
+  conv={x,h,y};
+  $("seqX").value=x.join(", ");$("seqH").value=h.join(", ");
+  $("seqError").textContent="";
+  $("seqX").removeAttribute("aria-invalid");$("seqH").removeAttribute("aria-invalid");
+  $("seqHint").textContent=preset?examples[preset][3]:"把 n 调到末尾，检查输出长度是否等于两列长度之和减 1。";
+  $("convStep").max=y.length-1;
+  $("convStep").value=Math.min(y.length-1,n);
+  $("convStep").disabled=y.length===1;
+  buttons("convCases",preset);
+  renderConv();
+}
+function pickConv(key){setupConv(...examples[key].slice(0,3),key)}
+choices("convCases",pickConv);
+$("seqForm").onsubmit=e=>{
+  e.preventDefault();
+  const x=parseSamples($("seqX").value),h=parseSamples($("seqH").value);
+  $("seqX").setAttribute("aria-invalid",!x);
+  $("seqH").setAttribute("aria-invalid",!h);
+  if(!x||!h) {
+    $("seqError").textContent="请检查"+(!x&&!h?"两行":!x?"输入 x":"响应 h")+"的格式。图中保留上一次有效结果。";
+    $(!x?"seqX":"seqH").focus();
+    return;
+  }
+  setupConv(x,h,Number($("convStep").value));
+};
+$("convStep").oninput=renderConv;
+$("prev").onclick=()=>{$("convStep").stepDown();renderConv()};
+$("next").onclick=()=>{$("convStep").stepUp();renderConv()};
+function renderConv() {
+  const {x,h,y}=conv;
+  const W=$("convGraph").clientWidth,H=420;
+  const n=Number($("convStep").value);
+  $("stepRead").textContent=n+" / "+(y.length-1);
+  $("prev").disabled=n===0;
+  $("next").disabled=n===y.length-1;
+  const slots=x.length+2*(h.length-1), first=1-h.length,dx=W/slots;
+  const loc=k=>dx*(k-first+.5);
+  const terms=productsAt(x,h,n);
+  const lo=terms[0].k,hi=terms[terms.length-1].k;
+  let s=rect(loc(lo)-dx*.42,2,(hi-lo+.84)*dx,279,C.tint);
+  for(let k=first;k<y.length;k++){
+    s+=line(loc(k),23,loc(k),278,k===0?"#aac6c9":C.grid,1,"3 4");
+    s+=text(loc(k),296,k,"minor");
+  }
+  const series=[
+    [0, "输入  x[k]", C.green, x.map((value,i)=>[i,value])],
+    [93, "翻转并移 "+n+" 格  h["+n+"−k]", C.red,h.map((value,i)=>[n-i,value])],
+    [186,"逐列相乘  x[k] × h["+n+"−k]",C.blue,terms.map(t=>[t.k,t.v])],
+    [303,"完整输出  y[n]",C.ink,y.map((value,i)=>[i,value])]
+  ];
+  for(let j=0;j<series.length;j++){
+    const [top,label,colour,data]=series[j];
+    const scale=Math.max(0,...data.map(([,v])=>Math.abs(v)))||1;
+    const output=j===3,base=top+57,spacing=output?W/y.length:dx;
+    s+=text(3,top+16,label,"axis","start");
+    s+=text(W-2,top+16,output?"n = "+n:j===2?"横轴 k":"",output?"flag":"minor","end");
+    s+=line(2,base,W-2,base,"#bdd0d4",1.1);
+    // Each row has its own amplitude scale. Values remain comparable by label.
+    for(const [k,v] of data){
+      const px=output?(k+.5)*spacing:loc(k),py=base-17*v/scale;
+      const active=output?k===n:k>=lo&&k<=hi;
+      const c=output?(active?C.red:"#78939f"):colour;
+      const a=fmt(v);
+      s+='<g opacity="'+(active||output?1:.46)+'">';
+      s+=line(px,base,px,py,c,active?3:2);
+      s+=circle(px,py,Math.min(spacing*.2,active?4.3:3.3),c);
+      if(a.length*7.4+2<spacing)s+=text(px,py+(v<0?16:-9),a,"value"+(output&&active?" flag":""));
+      if(output)s+=text(px,top+110,k,active?"flag":"minor");
+      s+="</g>";
+    }
+  }
+  const factor=x=>x<0?"("+fmt(x)+")":fmt(x);
+  const expr=terms.map(t=>factor(t.a)+"×"+factor(t.b)).join(" + ");
+  $("eqConv").textContent=expr+" = "+fmt(y[n]);
+  $("sumConv").textContent="第 "+n+" 点　y["+n+"] = "+fmt(y[n]);
+  $("resultConv").textContent="y = ["+y.join(", ")+"]";
+  $("hForward").textContent="["+h.join(", ")+"]";
+  $("hReverse").textContent="["+[...h].reverse().join(", ")+"]   (k 从 "+first+" 到 0)";
+  surface("convGraph",H,s,"每行独立缩放。y["+n+"] = "+expr+" = "+fmt(y[n]));
+}
+
+// Causal responses are defined analytically, including at the two real poles.
+let poleLayout;
+function poleResponse(r,degrees){
+  return Array.from({length:33},(_,n)=>r**n*Math.cos(n*degrees*Math.PI/180));
+}
+const polePresets={decay:[.9,0],ring:[.94,45],edge:[1,0],grow:[1.05,0]};
+function setPole(r,theta){
+  $("radius").value=r;
+  $("theta").value=theta;
+  renderPole();
+}
+choices("poleCases",key=>setPole(...polePresets[key]));
+$("radius").oninput=$("theta").oninput=renderPole;
+$("poleGraph").onclick=e=>{
+  const {cx,cy,rad}=poleLayout;
+  const spot=$("poleGraph").getBoundingClientRect();
+  const x=(e.clientX-spot.left-cx)/rad, y=(cy+spot.top-e.clientY)/rad;
+  const dist=Math.hypot(x,y);
+  if(dist>1.24 || dist<.03) return;
+  setPole(clamp(+dist.toFixed(2),.1,1.12),Math.round(Math.acos(clamp(x/dist,-1,1))*36/Math.PI)*5);
+};
+function renderPole(){
+  const r=+$("radius").value, theta=+$("theta").value, real=theta===0||theta===180;
+  const W=$("poleGraph").clientWidth, stack=W<525, H=stack?428:320;
+  const cx=stack?W/2:Math.min(.22*W,131), cy=stack?107:H/2;
+  const rad=stack?73:Math.min((cx-11)/1.25,99);
+  poleLayout={cx,cy,rad};
+  const f=n=>r**n;
+  const h=poleResponse(r,theta);
+  const x=r*Math.cos(theta*Math.PI/180), y=r*Math.sin(theta*Math.PI/180);
+  let s=text(2,16,"复平面","axis","start");
+  s+=circle(cx,cy,rad,C.tint);
+  s+=`<circle cx="${cx}" cy="${cy}" r="${rad}" fill="none" stroke="${C.green}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  s+=line(cx-1.24*rad,cy,cx+1.24*rad,cy,"#8da7ab");
+  s+=line(cx,cy-1.24*rad,cx,cy+1.24*rad,"#8da7ab");
+  s+=text(cx+rad*1.28,cy+4,"实部","minor","start");
+  s+=text(cx+20,cy-rad*1.23,"虚部","minor","start");
+
+  s+=circle(cx,cy,2.5,C.ink);
+  for(const im of real?[0]:[y,-y]) {
+    const px=cx+x*rad,py=cy-im*rad;
+    s+=line(cx,cy,px,py,C.red,1.5);
+    s+=circle(px,py,7.5,"white");
+    s+=line(px-5,py-5,px+5,py+5,C.red,3)+line(px+5,py-5,px-5,py+5,C.red,3);
+  }
+  const left=stack?34:cx+rad*1.26+66,right=W-12,top=stack?250:50,bot=H-41;
+  const xx=i=>left+(right-left)*i/32;
+  const bound=Math.max(1,f(32));
+  const yy=v=>(top+bot)/2-v*(bot-top)/2/bound;
+  s+=text(stack?2:left,stack?224:16,"单位冲激响应  h[n]","axis","start");
+  for(let sign of [-1,0,1]){
+    const v=sign*bound;
+    s+=text(left-6,yy(v)+4,fmt(v,1),"minor","end");
+    s+=line(left,yy(v),right,yy(v),v===0?"#a1b9bd":C.grid);
+  }
+  for(let i=0;i<=32;i+=8){
+    s+=text(xx(i),bot+19,i,"minor");
+    s+=line(xx(i),top,xx(i),bot,C.grid,1,"2 4");
+  }
+  s+=text((left+right)/2,H-5,"样本编号 n","minor");
+  for(const k of [1,-1])s+=plot(33,xx,i=>yy(k*f(i)),C.red,1.4,"4 4");
+  for(let i=0;i<=32;i++){
+    s+=line(xx(i),yy(0),xx(i),yy(h[i]),C.blue,1.7)+circle(xx(i),yy(h[i]),2.6,C.blue);
+  }
+  $("rRead").textContent=r.toFixed(2);
+  $("thetaRead").textContent=theta+"°";
+  $("poleEight").textContent=fmt(h[8],5);
+  $("poleEnd").textContent=f(32)<.00001?f(32).toExponential(2):fmt(f(32),5);
+  $("stable").textContent=r<1?"稳定":"不稳定";
+  $("stable").classList.toggle("orange",r>=1);
+  $("poleTell").textContent=r<1?"极点在单位圆内，rⁿ 趋于 0。半径越接近 1，振荡或回响保留得越久。":
+    r===1?"极点落在单位圆上。单次激励的响应不衰减，绝对值之和发散。":"极点越过单位圆，边界按指数增长。图会自动调整纵轴范围，留意刻度。";
+  $("poleType").textContent=(real?"约分后一个实极点，位置为 "+fmt(x,3):"一对共轭极点，位置约为 "+fmt(x,3)+" ± "+fmt(y,3)+"j")+"。";
+  buttons("poleCases",Object.keys(polePresets).find(k=>polePresets[k][0]===r&&polePresets[k][1]===theta));
+  surface("poleGraph",H,s,$("poleType").textContent+$("poleTell").textContent);
+}
+
+
+// A folded cosine has the same samples as the input when phase = 0.
+function foldedHz(f,fs){return Math.abs(f-Math.round(f/fs)*fs)}
+function axis({x,y,xticks,yticks,left,right,top,bottom,xf=String,yf=String}){
+  let s="";
+  for(const i of xticks){
+    s+=line(x(i),top,x(i),bottom,C.grid,1,"3 4")+text(x(i),bottom+21,xf(i),"minor");
+  }
+  for(const j of yticks){
+    s+=line(left,y(j),right,y(j),j===0?"#adc0c8":C.grid)+text(left-8,y(j)+4,yf(j),"minor","end");
+  }
+  return s;
+}
+function setAlias(fs,f){
+  $("rate").value=fs;
+  $("tone").value=f;
+  renderAlias();
+}
+function renderAlias(){
+  const fs=+$("rate").value,f=+$("tone").value,observed=foldedHz(f,fs);
+  const W=$("aliasGraph").clientWidth,H=383, left=37,right=W-16;
+  const t=i=>left+(right-left)*i/2, v=a=>92-55*a;
+  let s=text(2,15,"波形","axis","start")+text(right,15,"时间 / ms","minor","end");
+  s+=axis({left,right,top:37,bottom:147,x:t,y:v,xticks:[0,.5,1,1.5,2],yticks:[-1,0,1]});
+  const wave=(hz,ms)=>Math.cos(TAU*hz*ms/1000);
+  s+=plot(801,i=>t(i/400),i=>v(wave(f,i/400)),C.red,1.7);
+  s+=plot(801,i=>t(i/400),i=>v(wave(observed,i/400)),C.green,2.7);
+  for(let i=0;i<=fs*.002;i++){
+    const ms=1000*i/fs;
+    s+=circle(t(ms),v(wave(f,ms)),3.5,C.ink,"white",.8);
+  }
+  const xx=hz=>left+(right-left)*hz/8000;
+  const yy=hz=>350-128*hz/(fs/2);
+  s+=text(2,196,"观测频率 / kHz","axis","start")+text(right,196,"输入频率 / kHz","minor","end");
+  s+=axis({left,right,top:222,bottom:350,x:xx,y:yy,
+    xticks:[0,2000,4000,6000,8000],yticks:[0,fs/4,fs/2],xf:x=>x/1000,yf:y=>y/1000});
+  s+=plot(9,i=>xx(1000*i),i=>yy(foldedHz(1000*i,fs)),C.green,2.8);
+  s+=line(xx(f),350,xx(f),yy(observed),C.red,1.4,"4 4");
+  s+=line(left,yy(observed),xx(f),yy(observed),C.red,1.4,"4 4");
+  s+=circle(xx(f),yy(observed),6,C.red,"white",2);
+  $("toneRead").textContent=f+" Hz";
+  metric("inputHz",f,"Hz");metric("nyqHz",fs/2,"Hz");metric("observedHz",observed,"Hz");
+  $("observedHz").classList.toggle("orange",f>fs/2);
+  $("listenAlias").disabled=observed===0;
+  $("listenAlias").textContent=observed===0?"直流 · 静音":"▶ 观测音";
+  const boundary=f===fs/2?"恰在采样率的一半，本例余弦只剩 +1 和 −1 交替。若换成零初相正弦，采样值会全为 0。":
+    f<=fs/2?"在这个频带内，两条波形重合。原音与观测音频率相同。":
+    observed===0?"采样值全部为 1，只剩直流分量，无法听到持续的音调。":
+    "在采样点之间，两条曲线走过的路径不同，但黑点上的取值完全一样。";
+  $("aliasTell").textContent="|"+f+" − "+Math.round(f/fs)+"×"+fs+"| = "+observed+" Hz。"+boundary;
+  surface("aliasGraph",H,s,"输入 "+f+" Hz，采样率 "+fs+" Hz。"+$("aliasTell").textContent);
+}
+
+let audio,source,revision=0;
+function stopPlayback(){
+  revision++;
+  if(source){
+    source.stop();
+    source.disconnect();
+    source=null;
+  }
+  $("stop").disabled=true;
+  $("aliasStatus").textContent="";
+  $("aliasStatus").classList.remove("busy");
+}
+async function listen(raw){
+  stopPlayback();
+  const myVersion=revision;
+  const f=+$("tone").value, fs=+$("rate").value, hz=raw?f:foldedHz(f,fs);
+  if(!hz)return;
+  try{
+    const Constructor=window.AudioContext || window.webkitAudioContext;
+    if(!audio || audio.state==="closed")audio=new Constructor();
+    await audio.resume();
+    if(myVersion!==revision)return;
+    const rate=audio.sampleRate;
+    if(hz>=rate/2)throw new Error("Playback rate too low");
+    const buf=audio.createBuffer(1,rate,rate),x=buf.getChannelData(0);
+    for(let i=0;i<x.length;i++){
+      const fade=Math.min(1,i/(rate*.025),(x.length-1-i)/(rate*.025));
+      x[i]=.045*fade*Math.cos(TAU*hz*i/rate);
+    }
+    const node=audio.createBufferSource();
+    node.buffer=buf;
+    node.connect(audio.destination);
+    node.onended=()=>{
+      if(source!==node)return;
+      source=null;node.disconnect();
+      $("stop").disabled=true;
+      $("aliasStatus").classList.remove("busy");
+      $("aliasStatus").textContent="播放结束。";
+    };
+    source=node;
+    node.start();
+    $("stop").disabled=false;
+    $("aliasStatus").textContent="正在播放"+(raw?"原音 ":"观测音 ")+hz+" Hz";
+    $("aliasStatus").classList.add("busy");
+  }catch{
+    if(myVersion===revision){
+      stopPlayback();
+      $("aliasStatus").textContent="音频暂不可用，请检查浏览器的播放权限和音频设备。";
+    }
+  }
+}
+$("listenRaw").onclick=()=>listen(true);
+$("listenAlias").onclick=()=>listen(false);
+$("stop").onclick=stopPlayback;
+$("tone").oninput=$("rate").onchange=()=>{stopPlayback();renderAlias()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopPlayback()});
+
+// Evaluate the DTFT of a finite, windowed sinusoid directly on any grid.
+// A rectangular sequence of length L gives the geometric sum of complex exponentials.
+// The Hann window shifts this sum by ±1/L cycles per sample and combines all three.
+const Fs=16000;
+function geometric(u,L){
+  const phase=-Math.PI*(L-1)*u;
+  const a=Math.abs(u)<1e-12 ? L : Math.sin(Math.PI*L*u)/Math.sin(Math.PI*u);
+  return [a*Math.cos(phase),a*Math.sin(phase)];
+}
+function windowSpectrum(u,L,hann){
+  const a=geometric(u,L);
+  if(!hann)return a;
+  const b=geometric(u-1/L,L), c=geometric(u+1/L,L);
+  return [.5*a[0]-.25*(b[0]+c[0]),.5*a[1]-.25*(b[1]+c[1])];
+}
+function magnitude(hz,L,hann,freqs){
+  let re=0,im=0;
+  for(const f of freqs){
+    const minus=windowSpectrum((hz-f)/Fs,L,hann),plus=windowSpectrum((hz+f)/Fs,L,hann);
+    re+=.5*(minus[1]-plus[1]);
+    im+=.5*(plus[0]-minus[0]);
+  }
+  return Math.hypot(re,im);
+}
+let pair=false,hann=true;
+function setSpectrum(double,useHann,ms,ratio){
+  pair=double;hann=useHann;
+  $("duration").value=ms;
+  $("padding").value=ratio;
+  renderSpectrum();
+}
+choices("compare",key=>setSpectrum(true,true,key==="short"?25:100,key==="short"?4:1));
+choices("toneCases",key=>{pair=key==="double";renderSpectrum()});
+choices("windows",key=>{hann=key==="hann";renderSpectrum()});
+$("duration").oninput=$("padding").onchange=renderSpectrum;
+function renderSpectrum(){
+  const ms=+$("duration").value,pad=+$("padding").value,L=16*ms,N=L*pad;
+  const step=Fs/N;
+  const tones=pair?[500,560]:[530];
+  const W=$("specGraph").clientWidth,H=391,left=34,right=W-14;
+  const xx=f=>left+(right-left)*(f-200)/660;
+  const yy=db=>169-2.3*db;
+  const mag=f=>magnitude(f,L,hann,tones);
+  // 0.25 Hz plotting intervals stay fixed when the DFT size changes.
+  const samples=Array.from({length:2641},(_,i)=>mag(200+i*.25));
+  const max=Math.max(...samples);
+  const db=m=>clamp(20*Math.log10(m/max),-80,0);
+  let s=text(2,16,"分析窗权重","axis","start")+text(right,14,"时间 / ms","minor","end");
+  const xt=t=>left+t*(right-left)/ms, yw=v=>97-59*v;
+  s+=axis({x:xt,y:yw,xticks:[0,ms/2,ms],yticks:[0,1],left,right,top:38,bottom:97});
+  const weight=i=>hann ? .5-.5*Math.cos(TAU*i/L) : 1;
+  s+=plot(L,i=>xt(i*ms/L),i=>yw(weight(i)),C.green,2.7);
+  s+=text(2,143,"相对幅度 / dB","axis","start")+text(right,143,"频率 / Hz","minor","end");
+  s+=axis({x:xx,y:yy,xticks:W<400?[200,350,500,650,800]:[200,300,400,500,600,700,800],
+           yticks:[0,-20,-40,-60,-80],left,right,top:169,bottom:353});
+  for(const f of tones){
+    s+=line(xx(f),162,xx(f),353,C.red,1.3,"4 4");
+    const align=pair?(f===500?"end":"start"):"middle";
+    s+=text(xx(f),157,f,"flag",align);
+  }
+  s+=plot(samples.length,i=>xx(200+i*.25),i=>yy(db(samples[i])),C.green,1.75);
+  for(let i=Math.ceil(200/step);i*step<=860;i++){
+    const f=i*step;
+    s+=circle(xx(f),yy(db(mag(f))),clamp(.16*(xx(200+step)-xx(200)),1.85,4.4),C.blue,"white",.7);
+  }
+  $("durationRead").textContent=ms+" ms";
+  $("samples").textContent=L;$("nfft").textContent=N;
+  metric("spacing",fmt(step,3),"Hz");
+  buttons("toneCases",pair?"double":"single");
+  buttons("windows",hann?"hann":"rect");
+  const preset=pair&&hann&&N===1600?(ms===25?"short":ms===100?"long":""):"";
+  buttons("compare",preset);
+  const centre=db(mag(530));
+  const reading=centre<=-80?"低于或等于 −80 dB":("约为 "+fmt(centre,1)+" dB");
+  const hint=pair?"两音相距 60 Hz，正中间 530 Hz 处"+reading+"。":"在当前窗内，530 Hz 正弦走完 "+fmt(530*ms/1000,3)+" 个周期。";
+  $("specHint").textContent=hint+" 窗谱中心到首个零点约 "+fmt((hann?2:1)*Fs/L,2)+" Hz。";
+  surface("specGraph",H,s,$("specHint").textContent+"DFT 格点间距 "+fmt(step,3)+" Hz。");
+}
+
+const renderers={convolution:renderConv,poles:renderPole,alias:renderAlias,spectrum:renderSpectrum};
+const resetters={convolution:()=>pickConv("echo"),poles:()=>setPole(.9,0),alias:()=>setAlias(8000,7000),spectrum:()=>setSpectrum(false,true,25,4)};
+let current;
+const visited=new Set();
+function resetLab(){
+  stopPlayback();
+  resetters[current]();
+}
+function showLab(){
+  stopPlayback();
+  const key=location.hash.slice(1);
+  current=Object.keys(labs).includes(key)?key:"convolution";
+  const [topic,question,goal]=labs[current];
+  $("topic").textContent=topic;
+  $("question").textContent=question;
+  $("goal").textContent=goal;
+  for(const section of document.querySelectorAll("[data-lab]"))section.hidden=section.dataset.lab!==current;
+  const links=[...document.querySelectorAll("nav a")];
+  const index=links.findIndex(a=>a.hash==="#"+current);
+  links.forEach((a,i)=>i===index?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  const next=links[(index+1)%links.length];
+  $("nextLab").href=next.hash;
+  $("nextLab").textContent=(index===links.length-1?"返回":"下一项") + " · " + next.lastChild.textContent + " →";
+  if(visited.has(current))renderers[current]();
+  else{resetters[current]();visited.add(current)}
+  window.scrollTo(0,0);
+}
+$("reset").onclick=resetLab;
+window.addEventListener("hashchange",showLab);
+window.addEventListener("pagehide",stopPlayback);
+let resizeTimer;
+window.addEventListener("resize",()=>{
+  cancelAnimationFrame(resizeTimer);
+  resizeTimer=requestAnimationFrame(()=>renderers[current]());
+});
+showLab();
+</script>
+</body>
+</html>

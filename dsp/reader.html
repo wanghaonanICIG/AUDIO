@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>信号与系统 × 语音信号处理 · 17 讲</title>
+<style>
+:root{--navy:#163248;--teal:#00675b;--gray:#496070;--paper:#fffefa;--rule:#d1dedc;--clay:#af4528}
+*{box-sizing:border-box}
+body{margin:0;color:var(--navy);background:var(--paper);font:17px/1.88 system-ui,"Noto Sans CJK SC",sans-serif;overflow-wrap:anywhere}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:.25em}
+a:hover{color:var(--clay)}
+aside{position:fixed;inset:0 auto 0 0;width:274px;overflow-y:auto;background:#f0f5f2;border-right:1px solid var(--rule);padding:32px 15px;z-index:1}
+aside a{display:flex;gap:12px;text-decoration:none;line-height:1.45;padding:9px 12px;font-size:15px;border-radius:6px;color:var(--navy)}
+aside a[aria-current],aside a:hover{background:#dcebe5;color:var(--teal)}
+aside i{font:14px/1.5 monospace;color:var(--clay)}
+aside small{display:block;letter-spacing:.14em;margin:18px 12px 5px;font-size:12px;color:var(--gray)}
+aside .brand{font-weight:750;font-size:17px;margin-bottom:16px}
+main{margin-left:274px}
+article{max-width:934px;padding:54px 42px 100px;margin:auto}
+article>header{font:700 14px/1.6 monospace;color:var(--clay);letter-spacing:.12em}
+h1,h2,h3{line-height:1.45;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,43px);margin:.5em 0}
+h2{font-size:clamp(22px,3vw,30px);margin:0 0 .6em;padding:35px 0 0;border-top:2px solid var(--teal)}
+h3{font-size:21px;margin:1.6em 0 .7em;color:var(--teal)}
+.anchor{display:block;height:75px}
+img{display:block;width:100%;margin:1.4em auto}
+p{margin:.75em 0}li+li{margin-top:.55em}
+strong{color:var(--teal)}code{color:#993719;background:#f8eee8;border-radius:4px;padding:2px 5px}
+pre,blockquote,details{padding:14px 20px;background:#edf5f2;margin:18px 0;border-radius:8px}
+pre code{background:none;padding:0}pre,.scroll,.display{display:block;overflow:auto}
+p:has(math[display=block]),.display{overflow-x:auto;background:#f2f6fa;padding:15px}
+math{font-size:1.1em}math[display=inline]{max-width:100%;overflow:auto hidden;vertical-align:middle;padding:3px 0}
+summary{cursor:pointer;font-weight:650}
+table{border-collapse:collapse;min-width:540px;width:100%;font-size:16px}
+th,td{text-align:left;padding:11px;border-bottom:1px solid var(--rule)}
+th{background:var(--navy);color:white}
+.player{display:inline-block;width:48%;min-width:230px;padding:8px;color:var(--teal);font-size:15px}
+audio{width:100%;display:block;height:42px;margin-top:6px}
+button,.lab{cursor:pointer;display:inline-block;border:none;background:var(--teal);color:white;font:inherit;font-weight:600;font-size:15px;line-height:1.6;padding:8px 15px;border-radius:9px;text-decoration:none}
+.lab:hover,button:hover{background:#0c514d;color:white}
+button:focus-visible,a:focus-visible{outline:3px solid #d65c2b;outline-offset:2px}
+#menu{position:fixed;bottom:20px;right:15px;z-index:2;display:none}
+dialog{width:min(98vw,1280px);height:96dvh;max-height:96dvh;padding:0;border:none;border-radius:12px}
+dialog::backdrop{background:#0e2b42a8}
+dialog header{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;font-size:16px;height:54px}
+iframe{width:100%;height:calc(100% - 54px);border:none;display:block}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:1050px){aside{display:none;width:min(315px,92vw);padding-bottom:80px}aside.open{display:block}#menu{display:block}main{margin:0}article{padding:40px 5vw 80px}}
+@media(max-width:560px){.player{width:100%}body{font-size:16px}ol,ul{padding-left:1.35em}pre,blockquote,details{padding:14px}dialog{max-width:100vw;width:100vw;height:100dvh;max-height:100dvh;border-radius:0}}
+@media print{
+  body{font-size:10.5pt;line-height:1.53;background:white}
+  main,article{padding:0;margin:0;max-width:none}
+  aside,button,dialog,#menu,.player audio,.lab,.anchor,.screen{display:none!important}
+  h1{font-size:23pt}h2{font-size:18pt;padding:8px 0 0;margin:0 0 8pt;break-before:page}
+  h3{font-size:13pt;margin:1.1em 0 .5em}
+  h1,h2,h3,summary{break-after:avoid}p{margin:.65em 0;widows:2;orphans:2}
+  img{display:block;width:auto;max-width:98%;max-height:77mm;margin:8px auto;break-inside:avoid}
+  .player{display:inline;width:auto;min-width:0;font-size:9pt;padding:2px}
+  .player:before{content:'♪ '}
+  .scroll,pre,math,p:has(math[display=block]){overflow:visible!important}
+  pre{white-space:pre-wrap;font-size:8.8pt;break-inside:avoid}
+  p:has(math[display=block]){padding:7px}
+  math{font-size:1em}math[display=inline]{padding:0}
+  table{min-width:0;font-size:9.6pt;line-height:1.48}
+  td,th{padding:5px 8px}tr{break-inside:avoid}details{background:none;padding:0;margin:1em 0}
+  details:has(img){break-before:page}
+  summary{color:var(--teal)}
+  a{text-decoration:none}code{padding:0;background:none}
+  article>header{margin-top:5mm}
+  article>p:has(img){break-inside:avoid}
+  article p{margin:.54em 0}
+  article h3{margin:.9em 0 .45em}
+  article img{margin:6px auto}
+  article img[data-section="s01"]{max-height:50mm}
+  article img[data-section="s04"]{max-height:56mm}
+  article img[data-section="s14"]{max-height:51mm}
+  article img[data-section="s05"]{max-height:64mm}
+  article img[data-section="s17"]{max-height:93mm}
+  #pole-note{break-before:page}
+  .index{break-before:page} .index a{display:flex;padding:6px 2px;align-items:center;border-bottom:1px solid #dce6e4}
+  .index a b{margin-right:1em;color:var(--clay)}
+  .index small{color:var(--gray);display:block;margin-top:16px;font-weight:bold}
+  .index i{font-style:normal;min-width:2em;margin-right:1em}
+}
+</style>
+<button id="menu" aria-controls="nav" aria-expanded="false">目录</button>
+<aside id="nav"><a class="brand" href="#top">AUDIO　/　信号与系统</a>__INDEX__</aside>
+<main id="top"><article><header>信号实验室　 /　 SPEECH DSP　 ·　 17 讲</header>
+__ARTICLE__
+</article></main>
+<dialog id="experiment" aria-labelledby="labTitle"><header><b id="labTitle"></b><button id="close">返回正文</button></header></dialog>
+<script>
+const nav=document.querySelector("aside"),menu=document.getElementById("menu");
+const dialog=document.getElementById("experiment"),labs=__LABS__;
+let url=null;
+function toggle(open){
+  nav.classList.toggle("open",open);
+  menu.setAttribute("aria-expanded",String(open));
+}
+menu.onclick=()=>toggle(!nav.classList.contains("open"));
+nav.onclick=e=>{if(e.target.closest('a'))toggle(false)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')toggle(false)});
+const chapters=Array.from(document.querySelectorAll('article .anchor'));
+function current() {
+  let active=chapters.filter(a=>a.getBoundingClientRect().top<innerHeight*.28).pop();
+  let next=nav.querySelector('a[href="#'+(active?active.id:'top')+'"]');
+  if(!next||next.hasAttribute("aria-current"))return;
+  nav.querySelectorAll("[aria-current]").forEach(a=>a.removeAttribute("aria-current"));
+  next.setAttribute("aria-current","location");
+  if(next.offsetTop+next.clientHeight>nav.scrollTop+nav.clientHeight-10 || next.offsetTop<nav.scrollTop)
+    nav.scrollTop=next.offsetTop-70;
+}
+window.addEventListener('scroll',current,{passive:true});
+current();
+function hush(except){document.querySelectorAll('audio').forEach(a=>{if(a!==except)a.pause()})}
+document.addEventListener("play",e=>hush(e.target),true);
+document.querySelectorAll("[data-open]").forEach(btn=>btn.onclick=(e)=>{
+  e.preventDefault();hush(null);
+  const [key,part]=btn.dataset.open.split('#');
+  const frame=document.createElement('iframe');
+  frame.title=document.getElementById("labTitle").textContent=btn.textContent;
+  url=URL.createObjectURL(new Blob([Uint8Array.from(atob(labs[key]), c=>c.charCodeAt(0))],{type:'text/html;charset=utf-8'}));
+  frame.src=url+(part?'#'+part:'');
+  dialog.append(frame); dialog.showModal();
+});
+document.getElementById("close").onclick=()=>dialog.close();
+dialog.onclose=()=>{
+  dialog.querySelector('iframe')?.remove();
+  if(url)URL.revokeObjectURL(url);url=null;
+};
+</script></html>

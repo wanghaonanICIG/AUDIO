@@ -1,76 +1,184 @@
-"""Build the illustrated audio edition with pandoc. Optional --check uses Playwright and Chromium."""
+"""Render README with local MathML/assets/labs. Optional flags: --check --pdf."""
 from pathlib import Path
+import argparse
 import base64
+import json
 import os
 import re
+import shutil
 import subprocess
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-os.chdir(ROOT)
-md = Path("README.md").read_text()
-md = re.sub(r"^.*?下载离线图文有声版.*? · ", "", md, flags=re.M)
-page = subprocess.check_output(["pandoc", "--fail-if-warnings", "-f", "gfm+tex_math_dollars",
-                                "-t", "html5", "--mathml", "--wrap=none"], input=md, text=True)
-assert "$" not in page
-for link in re.findall(r'href="([^"]+)"', page):
-    if link.startswith("#"):
-        assert page.count('name="'+link[1:]+'"') == 1 or ('id="'+link[1:]+'"') in page, link
-    elif not link.startswith("https:"):
-        assert Path(link).is_file(), link
+HERE = ROOT / "dsp"
+HTML = HERE / "tutorial.html"
+PDF = HERE / "tutorial.pdf"
+BASE = "https://github.com/wanghaonanICIG/AUDIO/blob/signals-and-systems/"
+NAMES = ["波形与时间", "系统的性质", "离散卷积", "频率响应", "极点与稳定",
+         "采样与混叠", "傅里叶分析与窗", "数字滤波", "短时傅里叶变换", "自相关与基频",
+         "声源与声道", "Mel 与倒谱", "语音活动检测", "语音降噪", "远场会议",
+         "流式分帧", "掩码与相位", "复现实验与自测"]
+TOPICS = {1: "时域",4: "变换域",6: "数字处理",9: "语音分析",13: "实战",16: "进阶",18: "复习"}
+LABS = {3: ("explorer#convolution","逐步手算卷积"),5: ("explorer#poles","移动极点"),
+        6: ("explorer#alias","改变采样率"),7: ("explorer#spectrum","比较分析窗"),
+        9: ("scope","听声音，看声谱"),10: ("scope","核对基频"),11: ("scope","比较两个元音")}
 
 
-def data(filename, mime):
-    return "data:"+mime+";base64,"+base64.b64encode(Path(filename).read_bytes()).decode()
+def encoded(relative):
+    return base64.b64encode((ROOT / relative).read_bytes()).decode("ascii")
 
 
 def player(m):
-    return '<span class="player">'+m[2]+'<audio preload="none" controls src="'+data(m[1],"audio/wav")+'"></audio></span>'
+    src, label = m.groups()
+    return (f'<span class="player">{label}<audio preload="none" controls aria-label="{label}" '
+            f'src="data:audio/wav;base64,{encoded(src)}"></audio></span>')
 
 
-page = re.sub(r'<a href="([^"]+\.wav)">(.*?)</a>', player, page)
-page = re.sub(r'src="([^"]+\.png)"', lambda m: 'src="'+data(m[1],"image/png")+'"',page)
-page = re.sub(r'href="([^"]+\.png)"', lambda m: 'href="'+data(m[1],"image/png")+'" download="windows.png"',page)
-page = re.sub(r'href="(?!#|https:|data:)', 'href="https://github.com/wanghaonanICIG/AUDIO/blob/signals-and-systems/',page)
-page = page.replace('<table>', '<div class="scroll"><table>').replace('</table>', '</table></div>')
-page = page.replace('<table ', '<div class="scroll"><table ')
-page = page.replace('<th>路线</th>', '<th id="toc">路线</th>')
-page = page.replace('</span> · <span class="player">','</span> <span class="player">')
-intro = """<!doctype html><html lang="zh-CN"><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>信号与系统 × 语音信号处理</title>
-<style>
-*{box-sizing:border-box}body{font:17px/1.9 system-ui,sans-serif;color:#183951;margin:0;background:#f1f6f6;overflow-wrap:anywhere}
-main{margin:auto;max-width:940px;padding:4vw min(5vw,54px);background:white}
-a,h2,strong{color:#00695e}a{text-underline-offset:4px}h1,h2,h3{line-height:1.44}
-h1{font-size:clamp(28px,5vw,42px)}h2{border-top:2px solid #b8d7d2;padding-top:32px;margin-top:60px;font-size:clamp(22px,3vw,29px)}
-img{width:100%;display:block;margin:24px 0}code{color:#97431f;background:#fff2ea;padding:2px 5px;border-radius:5px}
-pre,blockquote,details{padding:16px;background:#eef6f5;margin:18px 0;border-radius:8px}
-pre code{background:none;padding:0}pre,.scroll,.display{display:block;overflow:auto}
-p:has(math[display=block]),.display{overflow-x:auto;background:#f6f9fb;padding:14px}math{font-size:1.08em}summary{cursor:pointer}
-table{border-collapse:collapse;min-width:560px;width:100%;font-size:16px}th,td{text-align:left;padding:10px;border-bottom:1px solid #d6e6ea}
-th{background:#183951;color:white}.player{display:inline-block;width:48%;min-width:220px;padding:10px;color:#007565}
-audio{width:100%;display:block;height:40px}footer{position:fixed;right:12px;bottom:14px;background:#183951;border-radius:32px;padding:5px 15px}footer a{color:white;text-decoration:none}
-@media(max-width:550px){.player{width:100%}body{font-size:16px}}
-@media print{footer,audio{display:none}img,table{break-inside:avoid}h2{break-before:page}}
-</style><main><strong> AUDIO　 /　 图解教程　 ·　 15 讲 </strong>"""
-end = """</main><footer><a href="#toc">↑ 目录</a></footer>
-<script>document.addEventListener("play",e=>{for(let a of document.querySelectorAll("audio"))if(a!==e.target)a.pause()},true)</script></html>"""
-out = Path("dsp/tutorial.html")
-out.write_text(intro+page+end)
-if "--check" in sys.argv:
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as p:
-        b=p.chromium.launch(executable_path="/usr/bin/chromium")
-        tab=b.new_page()
-        tab.set_content(out.read_text())
-        tab.evaluate("document.fonts.ready")
-        assert tab.evaluate("Array.from(document.images).every(i=>i.naturalWidth)")
-        for size in (375,1280):
-            tab.set_viewport_size({"width":size,"height":800})
-            assert tab.evaluate("document.documentElement.scrollWidth<=innerWidth")
-        assert tab.evaluate("""async()=>{for(const a of document.querySelectorAll("audio")){
-            a.muted=true; await a.play();if(!a.duration)return false;a.pause()
-        }return true}""")
-        print([(x,tab.locator(x).count()) for x in ('img','audio','math','table','details')])
-        b.close()
+def render():
+    md = (ROOT / "README.md").read_text()
+    md = re.sub(r"^.*?下载离线图文有声版.*? · \[实验脚本", "[实验脚本", md, flags=re.M)
+    page = subprocess.check_output(["pandoc", "--fail-if-warnings", "-f", "gfm+tex_math_dollars",
+                                    "-t", "html5", "--mathml", "--wrap=none"], input=md, text=True)
+    assert "$" not in page, "unconverted TeX"
+    for link in re.findall(r'href="([^"]+)"', page):
+        if link.startswith("#"):
+            assert f'name="{link[1:]}"' in page or f'id="{link[1:]}"' in page, link
+        elif not link.startswith("https:"):
+            assert (ROOT / link).is_file(), link
+    assert page.count("<h2 ") == len(NAMES)
+    index = []
+    for i,name in enumerate(NAMES,1):
+        tag = f"s{i:02}" if i<=17 else "lab"
+        if i in TOPICS:
+            index.append(f"<small>{TOPICS[i]}</small>")
+        index.append(f'<a href="#{tag}"><i>{i:02d}</i>{name}</a>' if tag!="lab"
+                     else f'<a href="#{tag}"><i>＋</i>{name}</a>')
+        anchor = f'<p><a name="{tag}"></a></p>'
+        assert anchor in page
+        page = page.replace(anchor, f'<div class="anchor" id="{tag}"></div>')
+        if i in LABS:
+            key, label = LABS[i]
+            page = re.sub(r'(<h2 [^>]+>'+f'{i:02}'+r'[^<]*</h2>)',
+                          r'\1'+f'<button data-open="{key}">动手试试　·　{label} ↗</button>',page)
+    for key in ("explorer","scope"):
+        page = re.sub(r'<a href="https://github.com/[^"]+/dsp/'+key+r'\.html">',
+                      f'<a href="#top" class="lab" data-open="{key}">',page)
+    page = re.sub(r'<a href="([^"]+\.wav)">(.*?)</a>', player, page)
+    page = re.sub(r'src="([^"]+\.png)"', lambda m:f'src="data:image/png;base64,{encoded(m[1])}"',page)
+    page = re.sub(r'href="([^"]+\.png)"', lambda m:f'href="data:image/png;base64,{encoded(m[1])}" download="windows.png"',page)
+    page = re.sub(r'href="(?!#|https:|data:)', 'href="'+BASE,page)
+    page = re.sub(r'<table\b','<div class="scroll"><table',page).replace('</table>', '</table></div>')
+    page = page.replace('</span> · <span class="player">','</span> <span class="player">')
+    template = (HERE / "reader.html").read_text()
+    labs = {lab: encoded("dsp/"+lab+".html") for lab in ("explorer","scope")}
+    HTML.write_text(template.replace("__INDEX__","".join(index)).replace("__ARTICLE__",page)
+                    .replace("__LABS__",json.dumps(labs)))
+
+
+def check(tab):
+    errors=[]
+    tab.on("pageerror",lambda e: errors.append(str(e)))
+    assert tab.evaluate("Array.from(document.images).every(i=>i.naturalWidth>0)")
+    assert tab.locator('article .anchor').count()==18
+    assert tab.evaluate("""[...document.querySelectorAll('a[href^="#"]')].every(a=>
+      document.getElementById(a.hash.slice(1)))""")
+    for width in (360,768,1280):
+        tab.set_viewport_size({"width":width,"height":850})
+        assert tab.evaluate("document.documentElement.scrollWidth<=innerWidth"),width
+        if width<=768:
+            tab.click("#menu")
+            tab.click('aside a[href="#s10"]')
+            assert not tab.locator("aside").is_visible()
+        if width==768:
+            continue
+        for name in ("explorer#convolution","explorer#alias","explorer#poles","explorer#spectrum","scope"):
+            tab.locator(f'[data-open="{name}"]').first.click()
+            sel="#filename" if name=="scope" else f'[data-lab="{name.split("#")[1]}"]'
+            tab.frame_locator("iframe").locator(sel).wait_for(state="visible",timeout=8000)
+            tab.click("#close")
+            tab.locator("iframe").wait_for(state="detached")
+    assert tab.evaluate("""async()=>{for(const a of document.querySelectorAll("audio")){
+        a.muted=true; await a.play();if(!a.duration)return false;a.pause()
+    }return true}""")
+    assert not errors,errors
+    print([(x,tab.locator(x).count()) for x in ('img','audio','math','table','details','button[data-open]')])
+
+
+def print_book(tab):
+    import fitz
+    tab.emulate_media(media="print")
+    tab.evaluate("""()=>{
+        document.querySelectorAll('details').forEach(d=>d.open=true);
+        document.querySelectorAll("a.lab").forEach(a=>a.replaceWith(a.textContent));
+        document.querySelectorAll("audio").forEach(a=>a.remove());
+        document.querySelectorAll('.anchor').forEach(a=>{
+          let heading=a.nextElementSibling;
+          heading.id=a.id;
+          a.remove()
+        });
+        let section="cover";
+        document.querySelectorAll("article h2,article img").forEach(item=>{
+          if(item.tagName==="H2")section=item.id;
+          else item.dataset.section=section
+        });
+        const poleImage=document.querySelector('img[data-section="s05"]');
+        poleImage.closest("p").previousElementSibling.id="pole-note";
+        let toc=document.createElement("section");
+        toc.className="index";toc.innerHTML='<h3>目录</h3>'+document.querySelector("aside").innerHTML;
+        toc.querySelector(".brand").remove();
+        document.querySelector("article h2").before(toc);
+        const tables=document.querySelectorAll("article .scroll");
+        tables[1].remove();
+        const symbol=toc.previousElementSibling;
+        if(symbol.tagName==="P")toc.append(symbol);
+        const coverImage=document.querySelector("article img");
+        coverImage.style.maxHeight="69mm";
+        toc.id="index";
+        document.querySelectorAll(".index a").forEach(a=>{
+          const pageLabel=document.createElement("span");pageLabel.className="folio";
+          pageLabel.style.marginLeft="auto";a.append(pageLabel)
+        });
+    }""")
+    tab.evaluate("document.fonts.ready")
+    footer = '<div style="margin:auto;font:10px sans-serif;color:#547080">SPEECH DSP　/　<span class="pageNumber"></span></div>'
+    opts=dict(format="A4",margin=dict(top="16mm",bottom="17mm",left="17mm",right="17mm"),
+            print_background=True,display_header_footer=True,header_template="<span></span>",footer_template=footer)
+    with fitz.open(stream=tab.pdf(**opts),filetype='pdf') as first:
+        starts={l["nameddest"]:p+1 for page in first for l in page.get_links()
+                if (p:=l.get("page")) is not None and p>=0 and "nameddest" in l}
+    tab.evaluate("""starts=>document.querySelectorAll(".index a").forEach(a=>{
+      a.querySelector(".folio").textContent=starts[a.hash.slice(1)]
+    })""",starts)
+    tab.pdf(path=str(PDF),**opts)
+    with fitz.open(PDF) as book:
+        anchors={l["nameddest"]:p+1 for page in book for l in page.get_links()
+                 if (p:=l.get("page")) is not None and p>=0 and "nameddest" in l}
+        assert starts==anchors and anchors["s01"]==3
+        toc=[[1,"封面",1],[1,"目录",2]]
+        for i,name in enumerate(NAMES,1):
+            key=f"s{i:02}" if i<=17 else "lab"
+            toc.append([1,f"{i:02}　{name}" if i<=17 else name,anchors[key]])
+        book.set_toc(toc)
+        book.set_metadata({"title":"信号与系统 × 语音信号处理","subject":"中文图解与可复现实验"})
+        print(len(book),"pages.",len(toc),"bookmarks. Short pages:",
+              [(p.number+1,len(p.get_text())) for p in book if len(p.get_text())<135])
+        book.saveIncr()
+
+
+if __name__=="__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--check",action="store_true")
+    cli.add_argument("--pdf",action="store_true")
+    args=cli.parse_args()
+    render()
+    if args.check or args.pdf:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            browser=p.chromium.launch(executable_path=shutil.which("chromium"))
+            tab=browser.new_page()
+            tab.set_content(HTML.read_text())
+            tab.evaluate("document.fonts.ready")
+            if args.check:
+                check(tab)
+            if args.pdf:
+                print_book(tab)
+            browser.close()
