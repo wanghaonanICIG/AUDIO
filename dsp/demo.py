@@ -97,7 +97,7 @@ def basics():
     b.scatter([250,750,1250,1750],[db(.5)]*4,color=NAVY,zorder=4)
     save("comb")
 
-    a,b=grid("05   因果一阶系统，极点越靠近单位圆，记忆越长",height=4.1)
+    a,b=grid("05   因果一阶系统｜圆内衰减，越界增长",height=4.1)
     u=np.linspace(0,2*np.pi,361)
     a.plot(np.cos(u),np.sin(u),'--',color=NAVY,lw=1.4)
     a.axhline(0,color="#cdd9dc");a.axvline(0,color="#cdd9dc")
